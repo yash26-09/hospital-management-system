@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{ title }} - {{ patient.full_name }}</title>
+    <style>
+      @page {
+        size: A4;
+        margin: 14mm 12mm 16mm;
+        @bottom-center {
+          content: "Page " counter(page) " of " counter(pages);
+          font-size: 8pt;
+          color: #666;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        font-family: "Noto Sans", "DejaVu Sans", sans-serif;
+        font-size: 9.5pt;
+        color: #111;
+        margin: 0;
+      }
+      .letterhead {
+        border-bottom: 2px solid #b0143c;
+        padding-bottom: 6px;
+        margin-bottom: 10px;
+      }
+      .letterhead h1 { font-size: 16pt; margin: 0; color: #b0143c; }
+      .letterhead .meta { font-size: 8pt; color: #444; margin-top: 2px; }
+      .form-title {
+        font-size: 12pt;
+        font-weight: 700;
+        text-align: center;
+        margin: 8px 0 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .patient-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 18px;
+        border: 1px solid #999;
+        padding: 6px 8px;
+        margin-bottom: 10px;
+        font-size: 9pt;
+      }
+      .patient-bar span strong { font-weight: 600; }
+      section { margin-bottom: 10px; break-inside: avoid; }
+      section.sheet-break { break-before: page; }
+      section > h2 {
+        font-size: 9.5pt;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        background: #eee;
+        border-left: 3px solid #b0143c;
+        padding: 3px 6px;
+        margin: 0 0 5px;
+      }
+      .grid { display: flex; flex-wrap: wrap; }
+      .f { padding: 2px 8px 2px 0; }
+      .f.full { width: 100%; }
+      .f.half { width: 50%; }
+      .f.third { width: 33.33%; }
+      .f.quarter { width: 25%; }
+      .f .label { font-size: 7.5pt; color: #555; text-transform: uppercase; }
+      .f .value {
+        border-bottom: 1px dotted #999;
+        min-height: 14px;
+        padding: 1px 0;
+        white-space: pre-wrap;
+      }
+      table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+      th, td { border: 1px solid #888; padding: 3px 4px; text-align: left; vertical-align: top; }
+      th { background: #f2f2f2; font-weight: 600; }
+      .consent {
+        font-size: 8.5pt;
+        line-height: 1.45;
+        white-space: pre-wrap;
+        border: 1px solid #ccc;
+        padding: 6px;
+        background: #fcfcfc;
+      }
+      .signature { margin-top: 6px; font-size: 9pt; }
+      .signature .line { border-bottom: 1px solid #333; width: 55mm; margin-top: 14px; }
+      .footer-note { margin-top: 14px; font-size: 7.5pt; color: #666; text-align: right; }
+    </style>
+  </head>
+  <body>
+    <div class="letterhead">
+      <h1>{{ hospital.name_mr }} &middot; {{ hospital.name }}</h1>
+      <div class="meta">
+        {{ hospital.address }} &middot; {{ hospital.phone }} &middot; {{ hospital.reg_no }}
+      </div>
+    </div>
+
+    <div class="form-title">
+      {{ title }}{% if title_mr %} / {{ title_mr }}{% endif %}
+    </div>
+
+    <div class="patient-bar">
+      <span><strong>Name:</strong> {{ patient.full_name }}</span>
+      <span><strong>MRN:</strong> {{ patient.mrn }}</span>
+      {% if patient.age_years %}<span><strong>Age:</strong> {{ patient.age_years }}</span>{% endif %}
+      {% if patient.sex %}<span><strong>Sex:</strong> {{ patient.sex.value|capitalize }}</span>{% endif %}
+      {% if patient.phone %}<span><strong>Mobile:</strong> {{ patient.phone }}</span>{% endif %}
+      <span><strong>Date:</strong> {{ instance.created_at.strftime('%d/%m/%Y') }}</span>
+    </div>
+
+    {% for entry in sections %}
+      {% set section = entry.section %}
+      <section class="{% if entry.starts_page %}sheet-break{% endif %}">
+        {% if section.title %}
+          <h2>{{ section.title }}{% if section.title_mr %} / {{ section.title_mr }}{% endif %}</h2>
+        {% endif %}
+        <div class="grid">
+          {% for item in entry.fields %}
+            {% set f = item.field %}
+            {% if f.type == 'divider' %}
+              <div class="f full"><hr /></div>
+            {% elif f.type in ('static_text', 'consent_text') %}
+              <div class="f full">
+                {% if f.label %}<div class="label">{{ f.label }}</div>{% endif %}
+                <div class="consent">{{ f.text_mr or f.text or '' }}</div>
+              </div>
+            {% elif f.type == 'table' %}
+              <div class="f full">
+                <div class="label">{{ f.label }}</div>
+                <table>
+                  <thead>
+                    <tr>
+                      {% for col in f.columns %}<th>{{ col.label }}</th>{% endfor %}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in (item.value or []) %}
+                      <tr>
+                        {% for col in f.columns %}<td>{{ row.get(col.name, '') }}</td>{% endfor %}
+                      </tr>
+                    {% else %}
+                      <tr>
+                        {% for col in f.columns %}<td>&nbsp;</td>{% endfor %}
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% elif f.type == 'yes_no_grid' %}
+              <div class="f full">
+                <div class="label">{{ f.label }}</div>
+                <table>
+                  <tbody>
+                    {% for grid_row in f.grid_rows %}
+                      <tr>
+                        <td style="width: 70%">{{ grid_row.label }}</td>
+                        <td>{{ (item.value or {}).get(grid_row.name, '') }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% elif f.type == 'signature' %}
+              <div class="f half signature">
+                <div class="line"></div>
+                <div class="label">{{ f.label }}</div>
+                <div>{{ item.display }}</div>
+              </div>
+            {% else %}
+              <div class="f {{ f.width }}">
+                <div class="label">{{ f.label }}{% if f.unit %} ({{ f.unit }}){% endif %}</div>
+                <div class="value">{{ item.display }}</div>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+
+    <div class="footer-note">
+      Generated {{ instance.updated_at.strftime('%d/%m/%Y %H:%M') }} &middot;
+      Record {{ instance.id }} &middot; schema v{{ instance.form_version }}
+    </div>
+  </body>
+</html>

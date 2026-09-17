@@ -1,0 +1,232 @@
+/**
+ * Frontend mirror of `backend/app/services/form_engine.py`.
+ *
+ * These two files are the contract for the whole form engine. If you add a field
+ * type here, add it there (and to the renderer + the PDF template) - nothing else
+ * needs to change to support a new form.
+ */
+
+export const FIELD_TYPES = [
+  "text",
+  "textarea",
+  "number",
+  "integer",
+  "date",
+  "time",
+  "datetime",
+  "select",
+  "radio",
+  "checkbox",
+  "checklist",
+  "yes_no_grid",
+  "table",
+  "signature",
+  "media",
+  "consent_text",
+  "static_text",
+  "divider",
+] as const;
+
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+export type FieldWidth = "full" | "half" | "third" | "quarter";
+
+export interface FieldOption {
+  value: string;
+  label: string;
+  label_mr?: string | null;
+}
+
+export interface GridRow {
+  name: string;
+  label: string;
+  label_mr?: string | null;
+}
+
+export interface VisibleWhen {
+  field: string;
+  equals?: unknown;
+  in?: unknown[];
+  truthy?: boolean;
+}
+
+export interface FormField {
+  name: string;
+  label: string;
+  label_mr?: string | null;
+  type: FieldType;
+  required?: boolean;
+  placeholder?: string | null;
+  help?: string | null;
+  unit?: string | null;
+  default?: unknown;
+  width?: FieldWidth;
+
+  min?: number | null;
+  max?: number | null;
+  max_length?: number | null;
+  rows?: number | null;
+
+  options?: FieldOption[] | null;
+  /** table only */
+  columns?: FormField[] | null;
+  /** yes_no_grid only */
+  grid_rows?: GridRow[] | null;
+  min_rows?: number;
+  max_rows?: number | null;
+
+  text?: string | null;
+  text_mr?: string | null;
+
+  accept?: Array<"image" | "video" | "document" | "audio"> | null;
+  multiple?: boolean;
+
+  /** Also writes this answer onto the patient record (see PATIENT_WRITABLE_FIELDS). */
+  maps_to?: string | null;
+
+  visibleWhen?: VisibleWhen | null;
+}
+
+export interface FormSection {
+  id: string;
+  title?: string | null;
+  title_mr?: string | null;
+  description?: string | null;
+  columns?: 1 | 2 | 3 | 4;
+  /** Which printed sheet this section belongs to. >1 page turns on the wizard. */
+  page?: number;
+  fields: FormField[];
+  visibleWhen?: VisibleWhen | null;
+}
+
+export interface FormDefinition {
+  key: string;
+  title: string;
+  title_mr?: string | null;
+  version: number;
+  category: string;
+  description?: string | null;
+  unlocks_media?: boolean;
+  /** The form usually filled after this one. Offered on submit, never auto-opened. */
+  next_form_key?: string | null;
+  sections: FormSection[];
+}
+
+/** Field types that render but hold no answer. */
+export const PRESENTATIONAL_TYPES: ReadonlySet<FieldType> = new Set([
+  "static_text",
+  "divider",
+  "consent_text",
+]);
+
+/** A signature answer. `image_key` is reserved for drawn signatures (not in the MVP). */
+export interface SignatureValue {
+  name?: string;
+  relation?: string;
+  date?: string;
+  image_key?: string;
+}
+
+export type TableValue = Array<Record<string, unknown>>;
+export type YesNoGridValue = Record<string, string>;
+export type FormData = Record<string, unknown>;
+
+export function isVisible(condition: VisibleWhen | null | undefined, data: FormData): boolean {
+  if (!condition) return true;
+  const other = data[condition.field];
+  if (condition.truthy !== undefined) return Boolean(other) === condition.truthy;
+  if (condition.in !== undefined) return condition.in.includes(other);
+  return other === condition.equals;
+}
+
+export function defaultValueFor(field: FormField): unknown {
+  if (field.default !== undefined && field.default !== null) return field.default;
+  switch (field.type) {
+    case "checkbox":
+      return false;
+    case "checklist":
+    case "media":
+      return [];
+    case "table":
+      return Array.from({ length: Math.max(field.min_rows ?? 1, 1) }, () => emptyRow(field));
+    case "yes_no_grid":
+      return {};
+    case "signature":
+      return { name: "", relation: "", date: "" };
+    default:
+      return "";
+  }
+}
+
+export function emptyRow(field: FormField): Record<string, unknown> {
+  return Object.fromEntries((field.columns ?? []).map((column) => [column.name, ""]));
+}
+
+/** Build the initial RHF defaultValues for a whole form, merged over any saved data. */
+export function buildDefaultValues(definition: FormDefinition, saved: FormData = {}): FormData {
+  const values: FormData = {};
+  for (const section of definition.sections) {
+    for (const field of section.fields) {
+      if (PRESENTATIONAL_TYPES.has(field.type)) continue;
+      const savedValue = saved[field.name];
+      values[field.name] =
+        savedValue === undefined || savedValue === null ? defaultValueFor(field) : savedValue;
+    }
+  }
+  return values;
+}
+
+/**
+ * Sections lay out on a 12-column grid that collapses to one column on phones,
+ * so a field width maps to a span rather than a fixed pixel size.
+ */
+export const WIDTH_CLASS: Record<FieldWidth, string> = {
+  full: "col-span-1 sm:col-span-12",
+  half: "col-span-1 sm:col-span-6",
+  third: "col-span-1 sm:col-span-4",
+  quarter: "col-span-1 sm:col-span-6 lg:col-span-3",
+};
+
+/** `section.columns` only sets the default width for fields that don't specify one. */
+export function defaultWidthFor(section: FormSection): FieldWidth {
+  switch (section.columns ?? 1) {
+    case 4:
+      return "quarter";
+    case 3:
+      return "third";
+    case 2:
+      return "half";
+    default:
+      return "full";
+  }
+}
+
+// --- pages ------------------------------------------------------------------
+
+export function pagesOf(definition: FormDefinition): number[] {
+  const pages = new Set(definition.sections.map((section) => section.page ?? 1));
+  return [...pages].sort((a, b) => a - b);
+}
+
+export function sectionsForPage(definition: FormDefinition, page: number): FormSection[] {
+  return definition.sections.filter((section) => (section.page ?? 1) === page);
+}
+
+/** Answer-bearing field names on one page - what a wizard step validates. */
+export function fieldNamesForPage(definition: FormDefinition, page: number): string[] {
+  return sectionsForPage(definition, page)
+    .flatMap((section) => section.fields)
+    .filter((field) => !PRESENTATIONAL_TYPES.has(field.type))
+    .map((field) => field.name);
+}
+
+/** Fields that write the patient record, as `{field name: patient column}`. */
+export function patientFieldMap(definition: FormDefinition): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const section of definition.sections) {
+    for (const field of section.fields) {
+      if (field.maps_to) out[field.name] = field.maps_to;
+    }
+  }
+  return out;
+}

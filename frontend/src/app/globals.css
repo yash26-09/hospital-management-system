@@ -1,0 +1,173 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * "Clinical Teal" - the clinic's palette.
+ * Teal reads as medical without the alarm of red; the app sits on a pale mint
+ * ground so white cards carry the content and nothing else competes with them.
+ */
+:root {
+  --radius: 0.75rem;
+
+  --background: #eef7f5;
+  --foreground: #10302c;
+
+  --card: #ffffff;
+  --card-foreground: #10302c;
+  --popover: #ffffff;
+  --popover-foreground: #10302c;
+
+  --primary: #0f9488;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e3f4f1;
+  --primary-strong: #0b6f66;
+
+  --secondary: #f1f7f6;
+  --secondary-foreground: #24504a;
+
+  --muted: #f4f8f7;
+  --muted-foreground: #6b8b86;
+
+  --accent: #e3f4f1;
+  --accent-foreground: #0b6f66;
+
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  --border: #dde9e7;
+  --input: #dbe7e5;
+  --ring: #0f9488;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #3d5f5a;
+  --sidebar-accent: #eef7f5;
+
+  /* Ledger status badges. Fixed hues so a status is recognised by colour alone. */
+  --status-draft-bg: #fef3c7;
+  --status-draft-fg: #92400e;
+  --status-done-bg: #d9f5e3;
+  --status-done-fg: #12703d;
+  --status-signed-bg: #dbeafe;
+  --status-signed-fg: #1d4ed8;
+  --status-archived-bg: #eceff1;
+  --status-archived-fg: #4b5563;
+}
+
+.dark {
+  --background: #0c1c1a;
+  --foreground: #e8f3f1;
+
+  --card: #122523;
+  --card-foreground: #e8f3f1;
+  --popover: #122523;
+  --popover-foreground: #e8f3f1;
+
+  --primary: #2dd4bf;
+  --primary-foreground: #06201d;
+  --primary-soft: #143631;
+  --primary-strong: #5eead4;
+
+  --secondary: #17302d;
+  --secondary-foreground: #cfe7e3;
+
+  --muted: #17302d;
+  --muted-foreground: #8dada8;
+
+  --accent: #143631;
+  --accent-foreground: #99f6e4;
+
+  --destructive: #f87171;
+  --destructive-foreground: #1a0a0a;
+
+  --border: #ffffff1f;
+  --input: #ffffff26;
+  --ring: #2dd4bf;
+
+  --sidebar: #102220;
+  --sidebar-foreground: #b6d3cf;
+  --sidebar-accent: #17302d;
+
+  --status-draft-bg: #452f10;
+  --status-draft-fg: #fcd34d;
+  --status-done-bg: #10361f;
+  --status-done-fg: #6ee7a8;
+  --status-signed-bg: #14264d;
+  --status-signed-fg: #93c5fd;
+  --status-archived-bg: #23302f;
+  --status-archived-fg: #b4c2c0;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-strong: var(--primary-strong);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Long clinical forms are keyboard-driven - keep focus obvious. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Thin scrollbars: the ledger and the detail panel both scroll independently
+     and full-width bars would eat the layout. */
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  .thin-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .thin-scroll::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    border-radius: 999px;
+  }
+  .thin-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
