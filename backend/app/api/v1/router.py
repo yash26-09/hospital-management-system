@@ -7,6 +7,7 @@ from app.api.v1.routes import (
     form_instances,
     form_schemas,
     media,
+    medicines,
     patients,
     users,
 )
@@ -19,4 +20,5 @@ api_router.include_router(casepapers.router)
 api_router.include_router(form_schemas.router)
 api_router.include_router(form_instances.router)
 api_router.include_router(media.router)
+api_router.include_router(medicines.router)
 api_router.include_router(audit_logs.router)

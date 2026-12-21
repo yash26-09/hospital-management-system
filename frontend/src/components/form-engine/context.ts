@@ -16,6 +16,12 @@ export interface FormEngineContextValue {
   formInstanceId?: string;
   readOnly: boolean;
   definition?: FormDefinition;
+  /**
+   * Save the current answers as a draft, staying on the page. Rejects if the
+   * save failed. Media fields call it so the server sees the signature before
+   * an upload, and the attached-file list survives a reload.
+   */
+  saveDraft?: () => Promise<void>;
 }
 
 export const FormEngineContext = React.createContext<FormEngineContextValue>({

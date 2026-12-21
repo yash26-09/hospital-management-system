@@ -40,7 +40,8 @@ const PAGE_SIZE = 10;
 const STATUS_OPTIONS: { value: FormStatus; label: string }[] = [
   { value: "draft", label: "Draft" },
   { value: "submitted", label: "Completed" },
-  { value: "amended", label: "Amended" },
+  // No "Amended" option: nothing can produce that status until an amendment
+  // workflow exists (the API refuses it), so the filter could never match.
 ];
 
 interface FilterState {

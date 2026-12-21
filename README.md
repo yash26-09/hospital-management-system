@@ -47,15 +47,18 @@ seva_hospital/
 
 Python is not required on the host — everything runs in Docker.
 
+Configuration lives in two gitignored files: `backend/.env` (all API settings,
+plus the production-only values at the bottom) and `frontend/.env.local`
+(`NEXT_PUBLIC_API_URL`). Fill in the R2 keys in `backend/.env` for media
+upload; everything else works without them.
+
 ```bash
-cp backend/.env.example backend/.env        # fill in the R2 keys
-cp frontend/.env.example frontend/.env.local
 docker compose up --build
 ```
 
 The API container waits for Postgres, runs `alembic upgrade head`, seeds an admin
-user and the starting form schemas (`opd_case_paper`, `photo_video_consent`),
-then serves with reload.
+user and the starting form schemas (`opd_case_paper`, `ipd_case_paper`,
+`photo_video_consent`), then serves with reload.
 
 Host ports are 3010 / 8010 / 5434 rather than the usual 3000 / 8000 / 5432,
 because other projects on this machine already hold those. Change them in
@@ -82,11 +85,83 @@ docker compose --profile edge up          # exercise the Caddy edge locally
 
 ---
 
+## Deploying
+
+`docker-compose.prod.yml` is the production stack: Postgres, the API, the built
+Next.js app, Caddy (automatic HTTPS), and a nightly database backup. It runs on
+any Linux server with Docker, e.g. an Oracle Cloud Always Free ARM VM - every
+image used has an arm64 build.
+
+**1. Server.** Install Docker, clone the repo, open ports 80 and 443, and point
+your domain's DNS (an `A` record) at the server's IP.
+
+**2. `backend/.env` on the server.** Same file as in dev, with these changed:
+
+| Setting | Value |
+|---|---|
+| `DOMAIN` | your domain, e.g. `seva.example.in` - Caddy gets the certificate for it |
+| `POSTGRES_PASSWORD` | a random value |
+| `JWT_SECRET` | a random value, 32+ characters |
+| `FIRST_ADMIN_PASSWORD` | a strong password, 12+ characters |
+| `R2_*` | real keys, and a production bucket in `R2_BUCKET` |
+
+Generate random values with `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`.
+Outside `ENV=local` the API **refuses to start** with the shipped JWT secret or
+admin password, so a forgotten default fails loudly instead of going live.
+
+**3. Start it.**
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file backend/.env up -d --build
+```
+
+**4. Allow browser uploads to R2** (once per bucket). The browser uploads
+straight to R2, which blocks it until the bucket's CORS policy allows your site:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file backend/.env \
+  exec api python -m app.cli r2-cors https://seva.example.in
+```
+
+**5. Log in and change the admin password** in the app.
+
+Notes:
+
+- Only Caddy is reachable from outside. Postgres and the API publish no ports,
+  and the web app calls the API on the same origin (`/api/v1`), so there is no CORS.
+- `NEXT_PUBLIC_API_URL` is baked into the web bundle **at build time** (a Docker
+  build arg, default `/api/v1`). Changing it means rebuilding the `web` image.
+- Secrets never enter an image: both apps have a `.dockerignore` that excludes
+  `.env*`. Containers read `backend/.env` at runtime.
+- **Backups** land in `./backups` (gitignored - they are patient records) every
+  24 h and are kept for `BACKUP_KEEP_DAYS` (default 14). They sit on the same
+  server as the database, so they protect against mistakes and corruption, not
+  against losing the server - **copy them off-site** (e.g. to a separate R2
+  bucket). Restore:
+
+  ```bash
+  docker compose -f docker-compose.prod.yml exec -T db \
+    pg_restore -U seva -d seva --clean --if-exists < backups/seva-YYYYMMDD-HHMMSS.dump
+  ```
+
+- Update to a new version: `git pull`, then the same `up -d --build`.
+  Migrations run automatically when the API starts.
+
+---
+
 ## The UI
 
-The clinic screen is the **Casepaper Ledger** (`/casepapers`), the app's home
-route. A "casepaper" is a `form_instance` seen from the front desk: one filled
-sheet, one patient, one date.
+The home route is the **Dashboard** (`/dashboard`): today's counts and the most
+recent casepapers. The top-bar search opens the patient list. A "casepaper" is a
+`form_instance` seen from the front desk: one filled sheet, one patient, one date.
+
+**The Casepaper Ledger is hidden for now.** Its page and detail panel are kept,
+unrouted, in `frontend/src/app/(app)/_casepapers/` (a leading `_` makes an App
+Router folder private) and `components/casepapers/`. The `GET /casepapers` API
+stays live - the Dashboard uses it. To bring the ledger back: rename the folder
+to `casepapers`, and restore its sidebar entry in `components/shell/nav-items.ts`
+(plus, optionally, the home redirect, the top-bar search target and the
+Dashboard tile links). How it works:
 
 - Every ledger row is built by **one joined query** (`GET /casepapers`) over
   form_instance + patient + author + schema. A ledger that fans out into a
@@ -260,10 +335,12 @@ Three things that are cheap now and impossible to backfill later:
 
 ## Open questions for the doctor
 
-1. **Surgery-camp forms.** Five of the ~19 reference forms carry the Tapanbhai
-   Mukeshbhai Patel Memorial Hospital / SVKM letterhead, not Seva Hospital's.
-   They belong to a different host institution — should they live in this system
-   at all, and if so under whose letterhead do the PDFs print?
+1. **Consent wording to confirm.** Consent text is transcribed from photographs
+   of the printed forms. Two spots need checking against a clean printed copy:
+   the IPD folder's admission `संमती पत्र` (illegible in the photo - still a
+   marked placeholder), and the words "पण ते टाळण्यासाठी" in clause 5 of the
+   surgery consent (partly covered by handwriting). Each seed module's docstring
+   lists the few obvious misprints that were corrected.
 2. **Drawn signatures.** The MVP captures a typed name + relation + date. The
    paper forms take a pen signature or a thumb impression. Is typed sufficient
    for the clinic's records, or is a canvas-drawn signature needed before go-live?
@@ -284,6 +361,21 @@ bucket), and the admin panel UI (the data it needs is already being recorded).
 
 ## Next step
 
-The ~19 real paper forms get turned into schema JSON and imported. No form
-fields are hardcoded yet — the two seeded schemas (`opd_prescription`,
-`photo_video_consent`) exist only to exercise every field type end to end.
+All the clinic's paper forms in `Seva hospital Forms.pdf` are digitised - 17
+seeded schemas in `backend/app/seeds/`:
+
+| Category | Forms |
+|---|---|
+| `opd` | OPD Case Paper (registers the patient) |
+| `ipd` | IPD Admission Case Paper, Admission & Discharge Record (annexures अ-ड), Daily Round Sheet, Advice & Treatment Sheet, Medication Sheet |
+| `clinical` | First Consultation Report, Systemic Review, Investigation Sheet, Consultant's Notes |
+| `consent` | Photo/Video Consent (unlocks media), B.T. Consent, Surgery & Anaesthesia Consent, Operation / Procedure Consent |
+| `surgery` | Pre-operative Checklist, Operation Record, Operation Notes |
+
+The five sheets from the October 2024 paediatric surgery camp (SVKM letterhead)
+are general Seva forms here, by the clinic's decision, and print on Seva's
+letterhead. Only the OPD/IPD case papers write the patient record (`maps_to`);
+every other form takes the patient's details from the record.
+
+`python -m app.cli seed` adds any seeded form a database is missing, so a
+deploy picks new forms up automatically.

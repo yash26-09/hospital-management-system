@@ -1,0 +1,3 @@
+# Patient records system - nothing here should ever be indexed.
+User-agent: *
+Disallow: /

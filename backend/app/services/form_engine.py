@@ -148,6 +148,12 @@ class FormField(BaseModel):
     #: teaching the engine anything about patients beyond a column name.
     maps_to: str | None = None
 
+    #: Suggest entries from a clinic-maintained list as the user types (text
+    #: fields and table columns only). The answer stays free text: a pick just
+    #: fills the box, so a prescription keeps exactly what was written even if
+    #: the list entry later changes. Only the medicine list exists today.
+    suggest: Literal["medicines"] | None = None
+
     visible_when: VisibleWhen | None = Field(default=None, alias="visibleWhen")
 
     @field_validator("name")
@@ -239,6 +245,12 @@ def parse_definition(raw: dict[str, Any]) -> FormDefinition:
             raise ValueError(f"table field {field.name!r} needs columns")
         if field.type == "yes_no_grid" and not field.grid_rows:
             raise ValueError(f"yes_no_grid field {field.name!r} needs grid_rows")
+        for candidate in [field, *(field.columns or [])]:
+            if candidate.suggest and candidate.type != "text":
+                raise ValueError(
+                    f"field {candidate.name!r} has suggest={candidate.suggest!r}, which only "
+                    f"works on text fields, not {candidate.type}"
+                )
         if field.maps_to and field.maps_to not in PATIENT_WRITABLE_FIELDS:
             raise ValueError(
                 f"field {field.name!r} maps_to {field.maps_to!r}, which is not a writable "
@@ -248,6 +260,28 @@ def parse_definition(raw: dict[str, Any]) -> FormDefinition:
         if section.page < 1:
             raise ValueError(f"section {section.id!r} has page {section.page}; pages start at 1")
     return definition
+
+
+def _signed(value: Any) -> bool:
+    return isinstance(value, dict) and bool(str(value.get("name") or "").strip())
+
+
+def consent_signed(definition: FormDefinition, data: dict[str, Any]) -> bool:
+    """Has this consent been signed, judged from SAVED answers?
+
+    Every required signature must carry a signatory name; a form whose
+    signatures are all optional needs at least one. A form with no signature
+    field cannot be "unsigned". The frontend mirrors this exactly
+    (`isConsentSigned` in form-schema.ts) so the upload button unlocks on the
+    same condition the API enforces.
+    """
+    signatures = [f for _, f in definition.iter_fields() if f.type == "signature"]
+    if not signatures:
+        return True
+    required = [f for f in signatures if f.required]
+    if required:
+        return all(_signed(data.get(f.name)) for f in required)
+    return any(_signed(data.get(f.name)) for f in signatures)
 
 
 def extract_patient_fields(definition: FormDefinition, data: dict[str, Any]) -> dict[str, Any]:
@@ -270,6 +304,11 @@ def extract_patient_fields(definition: FormDefinition, data: dict[str, Any]) -> 
 # ---------------------------------------------------------------------------
 
 
+#: `ValidationIssue.field` for a problem with the form as a whole rather than
+#: one field. The frontend shows its message instead of pinning it to an input.
+FORM_LEVEL_ISSUE = "__form__"
+
+
 class ValidationIssue(BaseModel):
     field: str
     message: str
@@ -279,6 +318,28 @@ class ValidationIssue(BaseModel):
 
 def _is_blank(value: Any) -> bool:
     return value is None or (isinstance(value, str) and not value.strip()) or value == []
+
+
+def _has_answer(field: FormField, value: Any) -> bool:
+    """Did the user actually record something here?
+
+    Stricter than `not _is_blank`: the renderer pre-fills structural defaults (an
+    unticked checkbox, a signature object with empty strings, blank table rows,
+    an empty grid) that look like values but carry no information.
+    """
+    if _is_blank(value):
+        return False
+    if field.type == "checkbox":
+        return value is True
+    if field.type == "signature":
+        return isinstance(value, dict) and bool(str(value.get("name") or "").strip())
+    if field.type == "table":
+        return isinstance(value, list) and any(
+            isinstance(row, dict) and not all(_is_blank(v) for v in row.values()) for row in value
+        )
+    if field.type == "yes_no_grid":
+        return isinstance(value, dict) and any(not _is_blank(v) for v in value.values())
+    return True
 
 
 def _coerce_scalar(
@@ -418,6 +479,24 @@ def validate_form_data(
             cleaned[name] = _validate_yes_no_grid(field, raw, issues)
         else:
             cleaned[name] = _coerce_scalar(field, raw, issues)
+
+    # A form with no required fields (the IPD folder has none) could otherwise
+    # be submitted completely blank, locking an empty record as "signed".
+    # Only checked when nothing else is wrong, so it never adds noise on top of
+    # real field errors.
+    if not partial and not issues:
+        answered = any(
+            _has_answer(field, data.get(name))
+            for name, field in fields.items()
+            if field.type not in PRESENTATIONAL_TYPES
+        )
+        if not answered:
+            issues.append(
+                ValidationIssue(
+                    field=FORM_LEVEL_ISSUE,
+                    message="This form is empty - fill in at least one field before submitting",
+                )
+            )
 
     return cleaned, issues
 

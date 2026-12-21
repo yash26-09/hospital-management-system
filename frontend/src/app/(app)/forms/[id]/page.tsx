@@ -14,7 +14,14 @@ import { FormRenderer } from "@/components/form-engine/form-renderer";
 import { NextFormPrompt } from "@/components/form-engine/next-form-prompt";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { api, ApiError, tokens, type FormInstance, type ValidationIssue } from "@/lib/api";
+import {
+  api,
+  ApiError,
+  describeIssues,
+  tokens,
+  type FormInstance,
+  type ValidationIssue,
+} from "@/lib/api";
 import { formatDateTime } from "@/lib/utils";
 import type { FormData } from "@/types/form-schema";
 
@@ -56,10 +63,15 @@ export default function FormInstancePage() {
       } catch (caught) {
         if (caught instanceof ApiError && caught.issues?.length) {
           setIssues(caught.issues);
-          setError(`${caught.issues.length} field(s) need attention before submitting.`);
+          setError(
+            describeIssues(caught.issues, status === "submitted" ? " before submitting" : ""),
+          );
         } else {
           setError(caught instanceof ApiError ? caught.message : "Could not save this form");
         }
+        // Reject so the renderer knows the save failed: "Save & next" must not
+        // advance and a media field must not upload on top of an unsaved form.
+        throw caught;
       }
     },
     [id, router],
@@ -82,7 +94,8 @@ export default function FormInstancePage() {
   if (error && !instance) return <p className="text-sm font-medium text-destructive">{error}</p>;
   if (!instance) return <p className="text-sm text-muted-foreground">Loading form...</p>;
 
-  const readOnly = instance.status === "submitted";
+  // Only drafts are editable - the API refuses changes to anything else.
+  const readOnly = instance.status !== "draft";
   const nextFormKey = instance.schema_definition.next_form_key;
 
   if (done && nextFormKey) {
@@ -133,8 +146,8 @@ export default function FormInstancePage() {
 
       {readOnly && (
         <p className="rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
-          This form has been submitted and is now read-only. Amendments are recorded as a new
-          version rather than overwriting the signed record.
+          This form has been submitted and is now read-only, so the signed record cannot be
+          changed. Corrections need an amendment, which is not supported yet.
         </p>
       )}
 

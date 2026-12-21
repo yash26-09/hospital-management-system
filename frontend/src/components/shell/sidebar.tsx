@@ -34,7 +34,7 @@ export function Sidebar({
         )}
       >
         <Link
-          href="/casepapers"
+          href="/dashboard"
           onClick={onNavigate}
           className="flex items-center gap-2.5 px-5 py-4"
         >

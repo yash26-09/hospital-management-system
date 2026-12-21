@@ -8,7 +8,11 @@ from sqlalchemy import func, select
 
 from app.api.deps import ClinicalUser, DbSession, DoctorUser
 from app.api.v1.routes.form_schemas import resolve_schema
-from app.api.v1.routes.patients import get_patient_or_404
+from app.api.v1.routes.patients import (
+    column_to_field_map,
+    get_patient_or_404,
+    validate_patient_fields,
+)
 from app.models import AuditAction, FormInstance, FormInstanceStatus, FormSchema
 from app.schemas.common import Page
 from app.schemas.form import (
@@ -79,6 +83,10 @@ async def list_form_instances(
 async def create_form_instance(
     payload: FormInstanceCreate, db: DbSession, actor: ClinicalUser, request: Request
 ) -> FormInstanceWithSchema:
+    if payload.status is FormInstanceStatus.amended:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Amendments are not supported yet; submit the form instead"
+        )
     await get_patient_or_404(db, payload.patient_id)
     schema = await resolve_schema(db, payload.form_key, payload.form_version)
 
@@ -135,12 +143,11 @@ async def _sync_patient_fields(db, instance: FormInstance, actor, request) -> No
     if not changes:
         return
 
+    validated = validate_patient_fields(PatientUpdate, changes, column_to_field_map(definition))
     patient = await get_patient_or_404(db, instance.patient_id)
     applied = {
         column: value
-        for column, value in PatientUpdate.model_validate(changes)
-        .model_dump(exclude_unset=True)
-        .items()
+        for column, value in validated.model_dump(exclude_unset=True).items()
         if getattr(patient, column) != value
     }
     if not applied:
@@ -198,6 +205,32 @@ async def update_form_instance(
     instance = await _get_instance_or_404(db, instance_id)
     schema = instance.schema
 
+    # A submitted form is the signed record. The UI shows it read-only, but that
+    # is not a control - the API itself must refuse to change it, or anyone with
+    # a token can rewrite a signed case paper after the fact.
+    if instance.status is not FormInstanceStatus.draft:
+        if payload.status is FormInstanceStatus.draft:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "A submitted form cannot go back to draft",
+            )
+        if payload.data is not None or (
+            payload.status is not None and payload.status is not instance.status
+        ):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"This form is {instance.status.value} and can no longer be edited",
+            )
+        # Re-sending the current status is a harmless no-op (e.g. a double click).
+        return _with_schema(instance, schema)
+
+    if payload.status is FormInstanceStatus.amended:
+        # There is no amendment workflow yet; letting a draft jump to "amended"
+        # would only create a status nobody can explain.
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Amendments are not supported yet; submit the form instead"
+        )
+
     new_status = payload.status or instance.status
     if payload.data is not None:
         # Drafts validate leniently; submitting enforces `required`.
@@ -208,14 +241,6 @@ async def update_form_instance(
         instance.data = _validate_or_422(schema, instance.data, partial=False)
 
     if payload.status is not None:
-        if (
-            instance.status is FormInstanceStatus.submitted
-            and payload.status is FormInstanceStatus.draft
-        ):
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST,
-                "A submitted form cannot go back to draft; save it as an amendment instead",
-            )
         instance.status = payload.status
 
     if payload.data is not None:

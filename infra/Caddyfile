@@ -1,9 +1,20 @@
-# HTTP/2 + brotli/gzip at the edge. Large media never passes through here -
+# HTTP/2 + zstd/gzip at the edge. Large media never passes through here -
 # the browser talks to R2 directly via presigned URLs.
-:80 {
+#
+# SITE_ADDRESS decides how this behaves:
+#   unset (local `--profile edge`)  -> plain HTTP on :80
+#   a domain, e.g. seva.example.in  -> automatic HTTPS: Caddy obtains and renews a
+#                                      Let's Encrypt certificate and redirects
+#                                      HTTP to HTTPS. The domain's DNS must
+#                                      point at this server, ports 80+443 open.
+{$SITE_ADDRESS::80} {
 	encode zstd gzip
 
 	handle /api/* {
+		# The API only takes JSON; files go to R2, never through here.
+		request_body {
+			max_size 10MB
+		}
 		reverse_proxy api:8000
 	}
 

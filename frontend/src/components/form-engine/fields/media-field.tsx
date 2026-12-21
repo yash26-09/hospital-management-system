@@ -4,9 +4,14 @@
  * The media-attachment field.
  *
  * This is the direct link between "sign this consent" and "unlock media upload":
- * the field stays locked until the consent form has been saved AND a signature
- * has been entered. The backend enforces the same rule - `/media/upload-init`
- * refuses a form whose schema is not flagged `unlocks_media`.
+ * the field stays locked until the consent form has been saved AND signed. The
+ * backend enforces the same rule - `/media/upload-init` refuses a form whose
+ * schema is not flagged `unlocks_media`, or whose SAVED answers are unsigned
+ * (`consent_signed`, mirrored here by `isConsentSigned`). That is why the field
+ * saves the draft before every upload: the name may only just have been typed.
+ *
+ * The form's own list of asset ids is the source of truth for what is
+ * attached, and is saved after every upload or detach.
  *
  * Files go straight from the browser to R2 via a presigned URL; nothing is
  * proxied through the API, so a 300 MB delivery video does not tie up a worker.
@@ -17,12 +22,12 @@ import { Download, FileText, Lock, Upload, X } from "lucide-react";
 import { useController, useFormContext, useWatch } from "react-hook-form";
 
 import { useFormEngineContext } from "@/components/form-engine/context";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { api, type MediaAsset } from "@/lib/api";
 import { acceptAttribute, uploadFile } from "@/lib/upload";
 import { cn, formatBytes } from "@/lib/utils";
-import type { FormField } from "@/types/form-schema";
+import { isConsentSigned, signatureFields, type FormField } from "@/types/form-schema";
 
 interface PendingUpload {
   id: string;
@@ -40,10 +45,18 @@ function LockedNotice({ reason }: { reason: string }) {
   );
 }
 
-function AssetTile({ asset, onRemove }: { asset: MediaAsset; onRemove: () => void }) {
+/**
+ * View and download are links, not buttons, on purpose: a submitted form
+ * renders inside `<fieldset disabled>`, which disables every descendant
+ * <button> - so the photos on a signed consent could not even be opened.
+ * Links are unaffected by a disabled fieldset.
+ */
+function AssetTile({ asset, onRemove }: { asset: MediaAsset; onRemove?: () => void }) {
   const [busy, setBusy] = React.useState(false);
 
-  const open = async (mode: "view" | "download") => {
+  const open = async (event: React.MouseEvent, mode: "view" | "download") => {
+    event.preventDefault();
+    if (busy) return;
     setBusy(true);
     try {
       const signed =
@@ -56,10 +69,11 @@ function AssetTile({ asset, onRemove }: { asset: MediaAsset; onRemove: () => voi
 
   return (
     <li className="group relative overflow-hidden rounded-md border bg-card">
-      <button
-        type="button"
-        onClick={() => open("view")}
-        disabled={busy}
+      <a
+        href="#"
+        role="button"
+        onClick={(event) => open(event, "view")}
+        aria-busy={busy}
         className="block w-full text-left"
       >
         <div className="flex aspect-video items-center justify-center bg-muted">
@@ -84,38 +98,38 @@ function AssetTile({ asset, onRemove }: { asset: MediaAsset; onRemove: () => voi
             {asset.status !== "ready" && " · processing"}
           </p>
         </div>
-      </button>
+      </a>
 
       <div className="absolute right-1 top-1 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-        <Button
-          type="button"
-          size="icon"
-          variant="secondary"
-          className="size-7"
+        <a
+          href="#"
+          role="button"
           aria-label={`Download ${asset.original_filename}`}
-          onClick={() => open("download")}
-          disabled={busy}
+          onClick={(event) => open(event, "download")}
+          className={buttonVariants({ size: "icon", variant: "secondary", className: "size-7" })}
         >
           <Download className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="secondary"
-          className="size-7"
-          aria-label={`Detach ${asset.original_filename}`}
-          onClick={onRemove}
-        >
-          <X className="size-3.5" />
-        </Button>
+        </a>
+        {onRemove && (
+          <Button
+            type="button"
+            size="icon"
+            variant="secondary"
+            className="size-7"
+            aria-label={`Detach ${asset.original_filename}`}
+            onClick={onRemove}
+          >
+            <X className="size-3.5" />
+          </Button>
+        )}
       </div>
     </li>
   );
 }
 
 export function MediaField({ field }: { field: FormField }) {
-  const { patientId, formInstanceId, readOnly, definition } = useFormEngineContext();
-  const { control } = useFormContext();
+  const { patientId, formInstanceId, readOnly, definition, saveDraft } = useFormEngineContext();
+  const { control, getValues } = useFormContext();
   const { field: controlled } = useController({ name: field.name, control });
 
   const assetIds = React.useMemo(
@@ -123,25 +137,38 @@ export function MediaField({ field }: { field: FormField }) {
     [controlled.value],
   );
 
-  // Any signature on this form counts as the consent being given.
-  const signatureNames = React.useMemo(
-    () =>
-      (definition?.sections ?? [])
-        .flatMap((section) => section.fields)
-        .filter((entry) => entry.type === "signature")
-        .map((entry) => `${entry.name}.name`),
+  // Same rule the API enforces at upload-init (`consent_signed`).
+  const signatures = React.useMemo(
+    () => (definition ? signatureFields(definition) : []),
     [definition],
   );
-  const signatures = useWatch({ name: signatureNames.length ? signatureNames : ["__never__"] });
-  const signed = signatureNames.length
-    ? (signatures as unknown[]).some((value) => typeof value === "string" && value.trim())
-    : true;
+  const signatureNames = useWatch({
+    name: signatures.length ? signatures.map((entry) => `${entry.name}.name`) : ["__never__"],
+  }) as unknown[];
+  const signed = isConsentSigned(signatures, signatureNames);
 
   const [assets, setAssets] = React.useState<MediaAsset[]>([]);
   const [pending, setPending] = React.useState<PendingUpload[]>([]);
+  const [fieldError, setFieldError] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
 
-  // Hydrate the tiles for ids already stored on the form.
+  /** The form's own list is the source of truth for what is attached. */
+  const attached = assets.filter((asset) => assetIds.includes(asset.id));
+
+  /** Persist the current answers; resolves false (with a message) if that failed. */
+  const persist = async (failure: string): Promise<boolean> => {
+    if (!saveDraft) return true;
+    try {
+      await saveDraft();
+      return true;
+    } catch {
+      setFieldError(failure);
+      return false;
+    }
+  };
+
+  // Load the tiles for this form. Anything the form's list no longer names
+  // (detached earlier) is filtered out by `attached` above.
   React.useEffect(() => {
     if (!formInstanceId) return;
     let cancelled = false;
@@ -156,10 +183,19 @@ export function MediaField({ field }: { field: FormField }) {
     };
   }, [formInstanceId]);
 
-  const handleFiles = async (files: FileList | null) => {
-    if (!files?.length || !formInstanceId) return;
+  const handleFiles = async (incoming: FileList | null) => {
+    // Copy first: clearing the input below empties the live FileList.
+    const files = Array.from(incoming ?? []);
+    if (inputRef.current) inputRef.current.value = "";
+    if (!files.length || !formInstanceId) return;
+    setFieldError(null);
 
-    for (const file of Array.from(files)) {
+    // The API checks the SAVED signature, and the name may only have been
+    // typed a moment ago - so save before asking it to accept a file.
+    if (!(await persist("Could not save the consent, so nothing was uploaded."))) return;
+
+    let added = 0;
+    for (const file of files) {
       const key = `${file.name}-${Date.now()}`;
       setPending((current) => [...current, { id: key, name: file.name, percent: 0 }]);
 
@@ -175,7 +211,11 @@ export function MediaField({ field }: { field: FormField }) {
             ),
         });
         setAssets((current) => [...current, asset]);
-        controlled.onChange([...assetIds, asset.id]);
+        // Read the live value, not the render-time `assetIds`: with several
+        // files in one pick, each upload would otherwise overwrite the last.
+        const current = getValues(field.name);
+        controlled.onChange([...(Array.isArray(current) ? current : []), asset.id]);
+        added += 1;
         setPending((current) => current.filter((entry) => entry.id !== key));
       } catch (error) {
         setPending((current) =>
@@ -188,12 +228,19 @@ export function MediaField({ field }: { field: FormField }) {
       }
     }
 
-    if (inputRef.current) inputRef.current.value = "";
+    // Record the new ids on the form, so the attachments survive a reload.
+    if (added) {
+      await persist("Uploaded, but the form could not be saved - save it before leaving.");
+    }
   };
 
-  const detach = (assetId: string) => {
-    setAssets((current) => current.filter((asset) => asset.id !== assetId));
-    controlled.onChange(assetIds.filter((id) => id !== assetId));
+  const detach = async (assetId: string) => {
+    setFieldError(null);
+    const current = getValues(field.name);
+    controlled.onChange((Array.isArray(current) ? current : []).filter((id) => id !== assetId));
+    // Saved straight away; otherwise a reload would bring the tile back. The
+    // file itself stays in storage and in the patient's gallery.
+    await persist("Removed here, but the form could not be saved - save it before leaving.");
   };
 
   const locked = !formInstanceId || !signed;
@@ -258,10 +305,21 @@ export function MediaField({ field }: { field: FormField }) {
         </ul>
       )}
 
-      {assets.length > 0 && (
+      {fieldError && (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          {fieldError}
+        </p>
+      )}
+
+      {attached.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {assets.map((asset) => (
-            <AssetTile key={asset.id} asset={asset} onRemove={() => detach(asset.id)} />
+          {attached.map((asset) => (
+            <AssetTile
+              key={asset.id}
+              asset={asset}
+              // A submitted consent is the signed record - nothing comes off it.
+              onRemove={readOnly ? undefined : () => detach(asset.id)}
+            />
           ))}
         </ul>
       )}

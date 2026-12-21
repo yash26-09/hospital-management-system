@@ -84,6 +84,12 @@ export interface FormField {
   /** Also writes this answer onto the patient record (see PATIENT_WRITABLE_FIELDS). */
   maps_to?: string | null;
 
+  /**
+   * Text fields / table columns only: suggest entries from a clinic list while
+   * typing. The answer stays free text - a pick just fills the box.
+   */
+  suggest?: "medicines" | null;
+
   visibleWhen?: VisibleWhen | null;
 }
 
@@ -218,6 +224,34 @@ export function fieldNamesForPage(definition: FormDefinition, page: number): str
     .flatMap((section) => section.fields)
     .filter((field) => !PRESENTATIONAL_TYPES.has(field.type))
     .map((field) => field.name);
+}
+
+/** Every signature field on the form, in order. */
+export function signatureFields(definition: FormDefinition): FormField[] {
+  return definition.sections.flatMap((section) =>
+    section.fields.filter((field) => field.type === "signature"),
+  );
+}
+
+/**
+ * Mirror of `consent_signed` in the backend engine - keep them identical, or the
+ * upload button unlocks on a condition the API then refuses.
+ *
+ * Every required signature needs a signatory name; if all are optional, one is
+ * enough; a form with no signature field cannot be "unsigned".
+ *
+ * `names` holds the signatory name typed into each field of `signatureFields`,
+ * in the same order.
+ */
+export function isConsentSigned(fields: FormField[], names: unknown[]): boolean {
+  if (!fields.length) return true;
+  const signed = (index: number) => {
+    const value = names[index];
+    return typeof value === "string" && value.trim().length > 0;
+  };
+  const required = fields.map((field, index) => ({ field, index })).filter((e) => e.field.required);
+  if (required.length) return required.every((entry) => signed(entry.index));
+  return fields.some((_, index) => signed(index));
 }
 
 /** Fields that write the patient record, as `{field name: patient column}`. */

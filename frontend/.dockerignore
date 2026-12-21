@@ -1,0 +1,11 @@
+# Secrets and local config stay out of the image. NEXT_PUBLIC_* values are
+# passed as build args instead (see the Dockerfile), so the build never picks
+# up a developer's localhost settings.
+.env
+.env.*
+
+# Rebuilt inside the image.
+node_modules
+.next
+out
+*.tsbuildinfo

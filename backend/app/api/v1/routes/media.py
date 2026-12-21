@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from app.api.deps import ClinicalUser, DbSession, DoctorUser
 from app.api.v1.routes.patients import get_patient_or_404
 from app.core.config import settings
-from app.models import AuditAction, FormInstance, MediaAsset, MediaStatus
+from app.models import AuditAction, FormInstance, MediaAsset, MediaKind, MediaStatus
 from app.schemas.common import Page
 from app.schemas.media import (
     MediaAssetOut,
@@ -34,6 +34,7 @@ from app.schemas.media import (
     UploadInitResponse,
 )
 from app.services import audit, storage, thumbnails
+from app.services.form_engine import consent_signed, parse_definition
 
 router = APIRouter(prefix="/media", tags=["media"])
 
@@ -49,6 +50,40 @@ def storage_ready() -> None:
 
 
 StorageReady = Depends(storage_ready)
+
+#: Recordings of the patient. These need a signed photography/recording consent;
+#: a PDF (a referral letter, an outside lab report) is a record, not a
+#: recording, and may be attached to the patient directly.
+CONSENT_REQUIRED_KINDS = frozenset({MediaKind.image, MediaKind.video, MediaKind.audio})
+
+
+async def require_signed_consent(
+    db, patient_id: uuid.UUID, form_instance_id: uuid.UUID
+) -> FormInstance:
+    """The consent gate, enforced server-side.
+
+    The UI locks the upload button too, but that is a convenience, not a
+    control: without this, any token holder could attach photos to a consent
+    nobody signed.
+    """
+    instance = await db.get(FormInstance, form_instance_id)
+    if instance is None or instance.deleted_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Form not found")
+    if instance.patient_id != patient_id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That form belongs to a different patient")
+    # The photo/video consent forms are what authorise media for this patient.
+    if not instance.schema.unlocks_media:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "This form does not authorise media capture; attach the media to a signed "
+            "photography/recording consent instead",
+        )
+    if not consent_signed(parse_definition(instance.schema.definition), instance.data):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "This consent has not been signed yet; save it with the signatory's name first",
+        )
+    return instance
 
 
 @router.post("/upload-init", response_model=UploadInitResponse)
@@ -68,21 +103,17 @@ async def upload_init(
             status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"File exceeds {limit_gb:.1f} GB"
         )
 
+    kind = storage.kind_for_content_type(content_type)
     if payload.form_instance_id is not None:
-        instance = await db.get(FormInstance, payload.form_instance_id)
-        if instance is None or instance.deleted_at is not None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Form not found")
-        if instance.patient_id != payload.patient_id:
-            raise HTTPException(
-                status.HTTP_400_BAD_REQUEST, "That form belongs to a different patient"
-            )
-        # The photo/video consent forms are what authorise media for this patient.
-        if not instance.schema.unlocks_media:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "This form does not authorise media capture; attach the media to a signed "
-                "photography/recording consent instead",
-            )
+        await require_signed_consent(db, payload.patient_id, payload.form_instance_id)
+    elif kind in CONSENT_REQUIRED_KINDS:
+        # Without a form there is no consent to check - this used to be an open
+        # side door around the whole gate.
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Photos, videos and audio of the patient must be attached to a signed "
+            "photography/recording consent (pass form_instance_id)",
+        )
 
     # Checked here rather than as a route dependency so the business rules above
     # (consent gate, content type, size) still answer correctly on a box with no
@@ -90,9 +121,12 @@ async def upload_init(
     storage_ready()
 
     storage_key = storage.build_storage_key(payload.patient_id, payload.filename)
-    kind = storage.kind_for_content_type(content_type)
 
     asset = MediaAsset(
+        # Assigned here, not left to the column default: the response below needs
+        # the id before the row is flushed, and the column default only fires on
+        # INSERT - leaving it unset made every upload-init a 500.
+        id=uuid.uuid4(),
         patient_id=payload.patient_id,
         form_instance_id=payload.form_instance_id,
         field_name=payload.field_name,
@@ -299,7 +333,19 @@ async def update_media(
     asset_id: uuid.UUID, payload: MediaUpdate, db: DbSession, actor: ClinicalUser, request: Request
 ) -> MediaAssetOut:
     asset = await _get_asset_or_404(db, asset_id)
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    if "form_instance_id" in changes:
+        # Re-pointing an asset is the same act as uploading it there, so it passes
+        # the same gate. Detaching (null) is allowed only where the kind does not
+        # need a consent at all.
+        if changes["form_instance_id"] is not None:
+            await require_signed_consent(db, asset.patient_id, changes["form_instance_id"])
+        elif asset.kind in CONSENT_REQUIRED_KINDS:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Photos, videos and audio must stay attached to a signed consent",
+            )
+    for key, value in changes.items():
         setattr(asset, key, value)
     await db.flush()
     await audit.record(

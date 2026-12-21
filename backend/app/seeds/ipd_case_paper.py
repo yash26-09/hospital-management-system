@@ -13,15 +13,21 @@ Digitises the admission folder the doctor uses for inpatients:
 
 Opened from the OPD case paper via its `next_form_key`.
 
-NOTE ON CONSENT WORDING: the B.T. Consent text below is transcribed from the
-printed form. The `संमती पत्र` body on page 1 was not legible in the supplied
-photograph and carries a placeholder - the exact printed wording must be pasted
-in before this form is used with a real patient. Consent text is never invented.
+NOTE ON CONSENT WORDING: the B.T. Consent text is shared with the standalone
+B.T. consent (consents.py), transcribed from the printed form. The `संमती पत्र`
+body on page 1 was not legible in the supplied photograph and carries a
+placeholder - the exact printed wording must be pasted in before this form is
+used with a real patient. Consent text is never invented.
 """
 
 from __future__ import annotations
 
 from typing import Any
+
+# Shared with the standalone B.T. consent so the wording is identical everywhere.
+# Re-transcribed from the clearer standalone scan: the copy that used to live
+# here had drifted from the print (e.g. "शुश्रुषेसाठी" where the form says "धुळ्याला").
+from app.seeds.consents import BT_CONSENT_TEXT
 
 YES_NO = [
     {"value": "yes", "label": "Yes"},
@@ -45,19 +51,6 @@ def _checklist(name: str, label: str, options: list[str], **extra: Any) -> dict[
 # ---------------------------------------------------------------------------
 # Page 1 - admission sheet
 # ---------------------------------------------------------------------------
-
-BT_CONSENT_TEXT = (
-    "आपल्या पेशंटला दवाखान्यात औषधोपचारासाठी अ‍ॅडमीट केले आहे. तिच्या / त्यांच्या "
-    "शरीरात रक्ताचे प्रमाण कमी आहे. म्हणून तिला / त्यांना रक्ताची बॅग / प्लेटलेट / "
-    "F.F.P. द्यावे लागेल. रक्त लावल्याने काही रिअ‍ॅक्शन होऊ शकतात, हृदयाचे ठोके वाढू "
-    "शकतात, किडनी फेल्युअर होऊ शकते व रक्त लावल्यानंतर पेशंटला जास्त रिअ‍ॅक्शन आल्यास "
-    "पेशंटला एखाद्या बाहेरगावी शुश्रुषेसाठी अगर इतरत्र घेऊन जावे लागेल. या सर्व धोक्याची "
-    "सूचना / कल्पना डॉक्टरांनी आम्हाला दिल्या आहेत. तरीही पेशंटला काहीही कमी जास्त "
-    "झाल्यास त्यास आम्ही स्वतः जबाबदार राहू, डॉक्टर, सिस्टर व इतर हॉस्पिटल कर्मचारी "
-    "जबाबदार राहणार नाही.\n\n"
-    "रक्त बाहेरगावाहून हॉस्पिटलपर्यंत येताना, विहित परिस्थितीत न आणल्यास व कमी जास्त "
-    "झाल्यास त्यामुळे रिअ‍ॅक्शन येऊ शकते व त्यास डॉ. व हॉस्पिटल जबाबदार राहणार नाही."
-)
 
 ADMISSION_CONSENT_PLACEHOLDER = (
     "[ संमती पत्राचा छापील मजकूर येथे जसाच्या तसा भरावा. ]\n\n"
@@ -155,6 +148,8 @@ PAGE_1_SECTIONS: list[dict[str, Any]] = [
                 "label": "Mobile",
                 "type": "text",
                 "width": "quarter",
+                # Same bound as patients.phone, which this writes through to.
+                "max_length": 32,
                 "maps_to": "phone",
             },
         ],
@@ -842,7 +837,14 @@ PAGE_4_SECTIONS: list[dict[str, Any]] = [
                 "type": "table",
                 "min_rows": 5,
                 "columns": [
-                    {"name": "drug", "label": "Drug", "type": "text", "required": True},
+                    {
+                        "name": "drug",
+                        "label": "Drug",
+                        "type": "text",
+                        "required": True,
+                        # Searchable picker over the clinic's medicine list.
+                        "suggest": "medicines",
+                    },
                     {"name": "dose", "label": "Dose", "type": "text"},
                     {"name": "route", "label": "Route", "type": "text"},
                     {"name": "start_date", "label": "Date", "type": "date"},

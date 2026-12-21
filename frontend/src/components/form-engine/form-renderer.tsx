@@ -25,7 +25,7 @@ import { FormEngineContext } from "@/components/form-engine/context";
 import { FieldRenderer } from "@/components/form-engine/field-renderer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ValidationIssue } from "@/lib/api";
+import { FORM_LEVEL_ISSUE, type ValidationIssue } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { makeFormResolver } from "@/lib/zod-from-schema";
 import {
@@ -50,11 +50,17 @@ export interface FormRendererProps {
   submitLabel?: string;
   /** Label for the "come back to this later" action. */
   draftLabel?: string;
+  /**
+   * Save handlers. Each must REJECT when the save fails (after surfacing the
+   * error itself): that is how the wizard knows not to advance and media
+   * fields know not to upload. The renderer swallows the rejection.
+   */
   onSubmit: (data: FormData) => Promise<void> | void;
+  /** "Fill remaining later". May navigate away. */
   onSaveDraft?: (data: FormData) => Promise<void> | void;
   /**
-   * Called on "Save & next" before the wizard advances. Throwing (or rejecting)
-   * keeps the user on the current page. Falls back to `onSaveDraft`.
+   * Save without leaving the page - used by "Save & next" and by media fields.
+   * Falls back to `onSaveDraft`, so pass this whenever `onSaveDraft` navigates.
    */
   onAdvance?: (data: FormData, fromPage: number, toPage: number) => Promise<unknown> | unknown;
   /** Issues returned by the server, mapped back onto the offending fields. */
@@ -109,6 +115,8 @@ function Section({ section }: { section: FormSection }) {
 function applyServerIssues(form: UseFormReturn<FormData>, issues: ValidationIssue[] | undefined) {
   if (!issues?.length) return;
   for (const issue of issues) {
+    // Whole-form problems have no input to attach to; the page banner shows them.
+    if (issue.field === FORM_LEVEL_ISSUE) continue;
     const path =
       issue.row !== null && issue.row !== undefined && issue.column
         ? `${issue.field}.${issue.row}.${issue.column}`
@@ -208,6 +216,8 @@ export function FormRenderer({
     setSaving("submit");
     try {
       await onSubmit(values);
+    } catch {
+      // The caller surfaces the error; nothing typed is lost.
     } finally {
       setSaving(null);
     }
@@ -239,14 +249,23 @@ export function FormRenderer({
     setSaving("draft");
     try {
       await onSaveDraft(form.getValues());
+    } catch {
+      // The caller surfaces the error; nothing typed is lost.
     } finally {
       setSaving(null);
     }
   };
 
+  /** Save in place for field components. Rejects on failure so callers can stop. */
+  const saveDraft = React.useMemo(() => {
+    if (onAdvance) return async () => void (await onAdvance(form.getValues(), page, page));
+    if (onSaveDraft) return async () => void (await onSaveDraft(form.getValues()));
+    return undefined;
+  }, [onAdvance, onSaveDraft, form, page]);
+
   const engineContext = React.useMemo(
-    () => ({ patientId, formInstanceId, readOnly, definition }),
-    [patientId, formInstanceId, readOnly, definition],
+    () => ({ patientId, formInstanceId, readOnly, definition, saveDraft }),
+    [patientId, formInstanceId, readOnly, definition, saveDraft],
   );
 
   const errorCount = Object.keys(form.formState.errors).length;

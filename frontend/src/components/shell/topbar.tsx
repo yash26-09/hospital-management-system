@@ -31,12 +31,12 @@ export function Topbar({ user, onToggleSidebar }: { user: User; onToggleSidebar:
     return () => document.removeEventListener("mousedown", close);
   }, [menuOpen]);
 
-  // Global search lands on the ledger, which already searches casepaper no.,
-  // patient name and MRN in one query.
+  // Global search lands on the patient list (name, MRN or phone). It used to
+  // open the Casepaper Ledger, which is hidden for now.
   const onSearch = (event: React.FormEvent) => {
     event.preventDefault();
     const q = term.trim();
-    router.push(q ? `/casepapers?q=${encodeURIComponent(q)}` : "/casepapers");
+    router.push(q ? `/patients?q=${encodeURIComponent(q)}` : "/patients");
   };
 
   return (
@@ -58,8 +58,8 @@ export function Topbar({ user, onToggleSidebar }: { user: User; onToggleSidebar:
             value={term}
             onChange={(event) => setTerm(event.target.value)}
             type="search"
-            aria-label="Search casepapers"
-            placeholder="Search by patient name, ID, casepaper ID, doctor, or keyword..."
+            aria-label="Search patients"
+            placeholder="Search patients by name, MRN or mobile..."
             className="h-11 w-full rounded-full border border-input bg-background pl-10 pr-4 text-sm outline-none transition-shadow placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
         </form>

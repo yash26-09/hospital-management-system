@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from sqlalchemy import func, or_, select
+from pydantic import BaseModel, ValidationError
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import AdminUser, ClinicalUser, DbSession
 from app.models import AuditAction, FormInstance, FormInstanceStatus, Patient
@@ -25,12 +28,65 @@ router = APIRouter(prefix="/patients", tags=["patients"])
 
 
 async def _next_mrn(db) -> str:
-    """`SEVA-YYMM-0001`, restarting each month. Good enough at clinic volume."""
+    """`SEVA-YYMM-0001`, restarting each month.
+
+    Two registrations at the same moment used to read the same COUNT(*) and
+    collide on one number. Allocation is now serialised per month with a
+    transaction-scoped advisory lock (released on commit), and the next number
+    is max+1 rather than a count, so a soft-deleted or hand-entered MRN can
+    never be handed out twice.
+    """
     prefix = f"SEVA-{datetime.now(UTC):%y%m}"
-    count = await db.scalar(
-        select(func.count()).select_from(Patient).where(Patient.mrn.like(f"{prefix}-%"))
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"mrn:{prefix}"})
+    # The regex guarantees exactly SEVA-YYMM-<digits>, so part 3 is the counter.
+    last = await db.scalar(
+        text("SELECT max(split_part(mrn, '-', 3)::int) FROM patients WHERE mrn ~ :pattern"),
+        {"pattern": f"^{prefix}-[0-9]+$"},
     )
-    return f"{prefix}-{(count or 0) + 1:04d}"
+    return f"{prefix}-{(last or 0) + 1:04d}"
+
+
+async def _flush_new_patient(db, mrn: str) -> None:
+    """Flush a new patient, turning a lost race on a hand-entered MRN into a 409."""
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"MRN {mrn} is already in use") from exc
+
+
+def validate_patient_fields[M: BaseModel](
+    model: type[M], changes: dict[str, Any], column_to_field: dict[str, str]
+) -> M:
+    """Validate demographics pulled off a form against the patient model.
+
+    A form field may be looser than the patient column it writes (the OPD
+    Aadhaar box accepts 1-4 characters, the column needs exactly 4). That used
+    to escape as a 500; it is now a normal 422 pinned to the form field, so the
+    renderer shows it next to the box the user typed in.
+    """
+    try:
+        return model.model_validate(changes)
+    except ValidationError as exc:
+        issues = []
+        for error in exc.errors():
+            column = str(error["loc"][0]) if error["loc"] else ""
+            issues.append(
+                {
+                    "field": column_to_field.get(column, column),
+                    "message": error["msg"],
+                    "row": None,
+                    "column": None,
+                }
+            )
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"detail": "Form data failed validation", "issues": issues},
+        ) from exc
+
+
+def column_to_field_map(definition) -> dict[str, str]:
+    """`{patient column: form field name}` - the reverse of `patient_field_map`."""
+    return {column: field for field, column in definition.patient_field_map().items()}
 
 
 @router.get("", response_model=Page[PatientSummary])
@@ -72,7 +128,7 @@ async def create_patient(
 
     patient = Patient(**payload.model_dump(exclude={"mrn"}), mrn=mrn, created_by_id=actor.id)
     db.add(patient)
-    await db.flush()
+    await _flush_new_patient(db, mrn)
     await audit.record(
         db,
         action=AuditAction.create,
@@ -130,14 +186,16 @@ async def patient_intake(
         )
 
     # Round-trip through PatientCreate so the same rules apply as a direct POST.
-    patient_in = PatientCreate.model_validate(demographics)
+    patient_in = validate_patient_fields(
+        PatientCreate, demographics, column_to_field_map(definition)
+    )
     mrn = patient_in.mrn or await _next_mrn(db)
     if await db.scalar(select(Patient.id).where(Patient.mrn == mrn)):
         raise HTTPException(status.HTTP_409_CONFLICT, f"MRN {mrn} is already in use")
 
     patient = Patient(**patient_in.model_dump(exclude={"mrn"}), mrn=mrn, created_by_id=actor.id)
     db.add(patient)
-    await db.flush()
+    await _flush_new_patient(db, mrn)
 
     instance = FormInstance(
         ref=await next_casepaper_ref(db),

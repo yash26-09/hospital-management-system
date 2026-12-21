@@ -10,6 +10,7 @@ from app.models.enums import (
 )
 from app.models.form import FormInstance, FormSchema
 from app.models.media import MediaAsset
+from app.models.medicine import Medicine
 from app.models.patient import Patient
 from app.models.user import User
 
@@ -23,6 +24,7 @@ __all__ = [
     "MediaAsset",
     "MediaKind",
     "MediaStatus",
+    "Medicine",
     "Patient",
     "Sex",
     "User",

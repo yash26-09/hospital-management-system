@@ -10,11 +10,24 @@ import { Plus, Trash2 } from "lucide-react";
 import { useFieldArray, useFormContext } from "react-hook-form";
 
 import { errorAt } from "@/components/form-engine/field-shell";
+import { MedicinePicker } from "@/components/form-engine/fields/medicine-picker";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { emptyRow, type FormField } from "@/types/form-schema";
+
+/**
+ * Native input per column type. `time` matters: the backend validates a time
+ * column as ISO `HH:MM`, so a free-text box would let staff type "9 am" and
+ * then fail on save. Anything unlisted is a plain text input.
+ */
+const CELL_INPUT_TYPE: Partial<Record<FormField["type"], string>> = {
+  number: "number",
+  integer: "number",
+  date: "date",
+  time: "time",
+};
 
 function Cell({ field, column, index }: { field: FormField; column: FormField; index: number }) {
   const {
@@ -25,7 +38,9 @@ function Cell({ field, column, index }: { field: FormField; column: FormField; i
   const error = errorAt(errors, path);
 
   const input =
-    column.type === "select" ? (
+    column.suggest === "medicines" ? (
+      <MedicinePicker name={path} invalid={Boolean(error)} className="h-8 min-w-48 text-sm" />
+    ) : column.type === "select" ? (
       <Select aria-invalid={Boolean(error)} className="h-8 text-sm" {...register(path)}>
         <option value="">--</option>
         {(column.options ?? []).map((option) => (
@@ -36,7 +51,7 @@ function Cell({ field, column, index }: { field: FormField; column: FormField; i
       </Select>
     ) : (
       <Input
-        type={column.type === "integer" || column.type === "number" ? "number" : column.type === "date" ? "date" : "text"}
+        type={CELL_INPUT_TYPE[column.type] ?? "text"}
         step={column.type === "integer" ? 1 : column.type === "number" ? "any" : undefined}
         min={column.min ?? undefined}
         max={column.max ?? undefined}

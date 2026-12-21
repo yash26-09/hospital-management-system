@@ -244,15 +244,47 @@ async def head_object(storage_key: str) -> dict[str, Any] | None:
     return await to_thread.run_sync(_head)
 
 
-async def download_bytes(storage_key: str) -> bytes:
-    """Only for server-side thumbnailing - never for serving a file to a browser."""
+async def download_to_path(storage_key: str, path: str) -> None:
+    """Stream an object to a local file - only for server-side thumbnailing.
+
+    Streams in chunks, so memory stays flat no matter how large the object is.
+    Never used to serve a file to a browser; those go through presigned URLs.
+    """
     client = get_s3_client()
 
-    def _get() -> bytes:
-        response = client.get_object(Bucket=settings.R2_BUCKET, Key=storage_key)
-        return response["Body"].read()
+    def _download() -> None:
+        client.download_file(settings.R2_BUCKET, storage_key, path)
 
-    return await to_thread.run_sync(_get)
+    await to_thread.run_sync(_download)
+
+
+def bucket_cors_rules(origins: list[str]) -> dict[str, Any]:
+    """The CORS policy the browser needs to upload straight to R2.
+
+    - PUT: single-shot uploads and every multipart part.
+    - GET/HEAD: inline viewing and `<video>` range requests.
+    - ExposeHeaders ETag: multipart completion reads each part's ETag from the
+      PUT response; without this the browser hides it and large videos fail.
+    """
+    return {
+        "CORSRules": [
+            {
+                "AllowedOrigins": origins,
+                "AllowedMethods": ["PUT", "GET", "HEAD"],
+                "AllowedHeaders": ["Content-Type"],
+                "ExposeHeaders": ["ETag"],
+                "MaxAgeSeconds": 3600,
+            }
+        ]
+    }
+
+
+def apply_bucket_cors(origins: list[str]) -> None:
+    """One-off setup call (see `python -m app.cli r2-cors`)."""
+    ensure_configured()
+    get_s3_client().put_bucket_cors(
+        Bucket=settings.R2_BUCKET, CORSConfiguration=bucket_cors_rules(origins)
+    )
 
 
 async def upload_bytes(storage_key: str, payload: bytes, content_type: str) -> None:

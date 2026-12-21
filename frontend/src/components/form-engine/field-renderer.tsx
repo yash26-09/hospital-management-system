@@ -11,6 +11,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 
 import { ChecklistField } from "@/components/form-engine/fields/checklist-field";
 import { MediaField } from "@/components/form-engine/fields/media-field";
+import { MedicinePicker } from "@/components/form-engine/fields/medicine-picker";
 import { SignatureField } from "@/components/form-engine/fields/signature-field";
 import { TableField } from "@/components/form-engine/fields/table-field";
 import { YesNoGridField } from "@/components/form-engine/fields/yes-no-grid-field";
@@ -38,6 +39,10 @@ const HTML_INPUT_TYPE: Partial<Record<FormField["type"], string>> = {
 function ScalarInput({ field }: { field: FormField }) {
   const { register } = useFormContext();
   const invalid = Boolean(useFieldError(field.name));
+
+  if (field.suggest === "medicines") {
+    return <MedicinePicker name={field.name} invalid={invalid} />;
+  }
 
   if (field.type === "textarea") {
     return (

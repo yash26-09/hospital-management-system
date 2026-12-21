@@ -5,6 +5,7 @@ import {
   FilePlus2,
   Images,
   LayoutDashboard,
+  Pill,
   Settings,
   Stethoscope,
   UserRound,
@@ -24,16 +25,14 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Patients", href: "/patients", icon: Users, matches: ["/patients/"] },
-  {
-    label: "Casepaper Ledger",
-    href: "/casepapers",
-    icon: FileText,
-    matches: ["/forms/"],
-  },
+  // Every form belongs to a patient, so a filled form highlights Patients.
+  // (The Casepaper Ledger is hidden for now; its page lives in app/(app)/_casepapers.)
+  { label: "Patients", href: "/patients", icon: Users, matches: ["/patients/", "/forms/"] },
   { label: "New Casepaper", href: "/patients/new", icon: FilePlus2 },
   { label: "Appointments", href: "/appointments", icon: CalendarDays, planned: true },
   { label: "Forms & Templates", href: "/forms-templates", icon: FileText },
+  // The list the OPD/IPD prescription columns suggest from.
+  { label: "Medicines", href: "/medicines", icon: Pill },
   { label: "Media Library", href: "/media-library", icon: Images },
   { label: "Reports", href: "/reports", icon: Stethoscope, planned: true },
   { label: "Doctors", href: "/doctors", icon: UserRound, planned: true },
@@ -43,8 +42,8 @@ export const NAV_ITEMS: NavItem[] = [
 
 export function isNavItemActive(item: NavItem, pathname: string): boolean {
   if (pathname === item.href) return true;
-  // "New Casepaper" and "Patients" both start with /patients - only exact match
-  // may claim /patients/new, so check the more specific item first.
-  if (item.href === "/patients") return pathname.startsWith("/patients/") && pathname !== "/patients/new";
+  // /patients/new also starts with "/patients/" - only "New Casepaper" (matched
+  // exactly above) may claim it, not Patients.
+  if (pathname === "/patients/new") return false;
   return (item.matches ?? []).some((prefix) => pathname.startsWith(prefix));
 }

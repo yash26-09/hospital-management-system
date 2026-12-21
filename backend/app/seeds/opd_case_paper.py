@@ -18,7 +18,14 @@ from typing import Any
 #: The Rx grid is identical on all three prescription blocks, so build it once.
 #: Column headings follow the pad: सकाळ / दुपार / संध्या / रात्री / जेवण आधी-नंतर / Qty.
 RX_COLUMNS: list[dict[str, Any]] = [
-    {"name": "medicine", "label": "Medicine", "type": "text", "required": True},
+    {
+        "name": "medicine",
+        "label": "Medicine",
+        "type": "text",
+        "required": True,
+        # Searchable picker over the clinic's medicine list; free text still allowed.
+        "suggest": "medicines",
+    },
     {"name": "morning", "label": "Morning", "label_mr": "सकाळ", "type": "text"},
     {"name": "afternoon", "label": "Afternoon", "label_mr": "दुपार", "type": "text"},
     {"name": "evening", "label": "Evening", "label_mr": "संध्या", "type": "text"},

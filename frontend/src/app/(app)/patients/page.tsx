@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,24 @@ import { api, ApiError, type PatientSummary } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 
 export default function PatientsPage() {
-  const [query, setQuery] = React.useState("");
+  // useSearchParams needs a Suspense boundary, or the production build fails.
+  return (
+    <React.Suspense fallback={<p className="text-sm text-muted-foreground">Loading patients...</p>}>
+      <PatientList />
+    </React.Suspense>
+  );
+}
+
+function PatientList() {
+  // `?q=` comes from the top-bar search, which lands here.
+  const urlQuery = useSearchParams().get("q") ?? "";
+  const [query, setQuery] = React.useState(urlQuery);
+  // A new top-bar search while already on this page replaces the box's text.
+  const [lastUrlQuery, setLastUrlQuery] = React.useState(urlQuery);
+  if (urlQuery !== lastUrlQuery) {
+    setLastUrlQuery(urlQuery);
+    setQuery(urlQuery);
+  }
   const [patients, setPatients] = React.useState<PatientSummary[]>([]);
   const [total, setTotal] = React.useState(0);
   const [loading, setLoading] = React.useState(true);

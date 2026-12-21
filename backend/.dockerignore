@@ -1,0 +1,12 @@
+# Secrets must never be baked into an image: anyone who can pull the image
+# could read them. Containers get their settings at runtime (compose env_file).
+.env
+.env.*
+
+# Local caches - irrelevant inside the image and they bust the layer cache.
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+.venv
+*.egg-info

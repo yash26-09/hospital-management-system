@@ -40,6 +40,16 @@ export interface ValidationIssue {
   column?: string | null;
 }
 
+/** `ValidationIssue.field` for a problem with the whole form (mirrors the backend). */
+export const FORM_LEVEL_ISSUE = "__form__";
+
+/** One line for the banner above a form after a 422. */
+export function describeIssues(issues: ValidationIssue[], suffix = ""): string {
+  const formLevel = issues.find((issue) => issue.field === FORM_LEVEL_ISSUE);
+  if (formLevel) return formLevel.message;
+  return `${issues.length} field(s) need attention${suffix}.`;
+}
+
 export const tokens = {
   access: () => (typeof window === "undefined" ? null : localStorage.getItem(ACCESS_KEY)),
   refresh: () => (typeof window === "undefined" ? null : localStorage.getItem(REFRESH_KEY)),
@@ -281,6 +291,44 @@ export interface MediaAsset {
   view_url: string | null;
 }
 
+/** Mirrors `DosageForm` in backend/app/schemas/medicine.py. */
+export const DOSAGE_FORMS = [
+  "Tablet",
+  "Capsule",
+  "Syrup",
+  "Suspension",
+  "Injection",
+  "IV fluid",
+  "Ointment",
+  "Cream",
+  "Gel",
+  "Drops",
+  "Sachet",
+  "Inhaler",
+  "Suppository",
+  "Other",
+] as const;
+
+export type DosageForm = (typeof DOSAGE_FORMS)[number];
+
+/** One entry of the clinic's medicine list. `label` is what a pick inserts. */
+export interface Medicine {
+  id: string;
+  name: string;
+  generic_name: string | null;
+  dosage_form: DosageForm;
+  strength: string | null;
+  label: string;
+  created_at: string;
+}
+
+export interface MedicineInput {
+  name: string;
+  generic_name?: string | null;
+  dosage_form: DosageForm;
+  strength?: string | null;
+}
+
 export interface SignedUrl {
   url: string;
   expires_in: number;
@@ -354,6 +402,17 @@ export const api = {
 
   listMedia: (params: { patient_id?: string; form_instance_id?: string; limit?: number } = {}) =>
     apiFetch<Page<MediaAsset>>(`/media?${query(params)}`),
+
+  listMedicines: (params: { q?: string; limit?: number; offset?: number } = {}) =>
+    apiFetch<Page<Medicine>>(`/medicines?${query(params)}`),
+
+  addMedicine: (body: MedicineInput) =>
+    apiFetch<Medicine>("/medicines", { method: "POST", body }),
+
+  updateMedicine: (id: string, body: Partial<MedicineInput>) =>
+    apiFetch<Medicine>(`/medicines/${id}`, { method: "PATCH", body }),
+
+  removeMedicine: (id: string) => apiFetch<void>(`/medicines/${id}`, { method: "DELETE" }),
 
   mediaViewUrl: (id: string) => apiFetch<SignedUrl>(`/media/${id}/view`),
   mediaDownloadUrl: (id: string) => apiFetch<SignedUrl>(`/media/${id}/download`),

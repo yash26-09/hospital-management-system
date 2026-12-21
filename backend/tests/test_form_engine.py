@@ -7,6 +7,8 @@ from app.seeds.form_schemas import PHOTO_VIDEO_CONSENT
 from app.seeds.ipd_case_paper import IPD_CASE_PAPER
 from app.seeds.opd_case_paper import OPD_CASE_PAPER
 from app.services.form_engine import (
+    FORM_LEVEL_ISSUE,
+    consent_signed,
     extract_patient_fields,
     parse_definition,
     validate_form_data,
@@ -140,7 +142,9 @@ def test_hidden_field_is_not_required():
     definition = parse_definition(raw)
 
     _, hidden_issues = validate_form_data(definition, {"has_note": False}, partial=False)
-    assert hidden_issues == []
+    # An unticked box alone also trips the blank-form rule (it is indistinguishable
+    # from the renderer's default); what matters here is that `note` is not demanded.
+    assert all(issue.field != "note" for issue in hidden_issues)
 
     _, shown_issues = validate_form_data(definition, {"has_note": True}, partial=False)
     assert any(issue.field == "note" for issue in shown_issues)
@@ -271,3 +275,85 @@ def test_nursing_and_drug_charts_grow_beyond_the_printed_rows():
     for name in ("nursing_observations", "medications"):
         assert fields[name].type == "table"
         assert fields[name].max_rows is None
+
+
+def test_a_blank_form_cannot_be_submitted():
+    """The IPD folder has no required fields, so emptiness must be caught on its own."""
+    definition = parse_definition(IPD_CASE_PAPER)
+    # Exactly what the renderer posts for an untouched folder: structural defaults only.
+    untouched = {
+        "bt_consent_patient_sign": {"name": "", "relation": "", "date": ""},
+        "medications": [{"drug": ""}, {"drug": ""}],
+        "occupation": "",
+    }
+    _, issues = validate_form_data(definition, untouched, partial=False)
+    assert [issue.field for issue in issues] == [FORM_LEVEL_ISSUE]
+
+
+def test_a_blank_draft_is_still_saveable():
+    definition = parse_definition(IPD_CASE_PAPER)
+    _, issues = validate_form_data(definition, {}, partial=True)
+    assert issues == []
+
+
+def test_one_real_answer_makes_a_form_submittable():
+    definition = parse_definition(IPD_CASE_PAPER)
+    _, issues = validate_form_data(definition, {"occupation": "farmer"}, partial=False)
+    assert issues == []
+
+
+def test_empty_form_check_does_not_pile_onto_real_errors():
+    """A form with a missing required field reports that, not also 'form is empty'."""
+    definition = parse_definition(OPD_CASE_PAPER)
+    _, issues = validate_form_data(definition, {}, partial=False)
+    assert issues
+    assert all(issue.field != FORM_LEVEL_ISSUE for issue in issues)
+
+
+def test_ipd_mobile_is_bounded_like_the_patient_phone_column():
+    """It writes patients.phone (32 chars); a looser form field used to 500 on save."""
+    mobile = parse_definition(IPD_CASE_PAPER).field_map()["mobile"]
+    assert mobile.maps_to == "phone"
+    assert mobile.max_length == 32
+
+
+def _signature_form(*fields):
+    return parse_definition(
+        {"key": "c", "title": "C", "sections": [{"id": "s", "fields": list(fields)}]}
+    )
+
+
+def test_seeded_consent_needs_its_required_patient_signature():
+    definition = parse_definition(PHOTO_VIDEO_CONSENT)
+    witness_only = {"witness_signature": {"name": "Nurse R"}}
+    assert not consent_signed(definition, witness_only)
+    assert consent_signed(definition, {"patient_signature": {"name": "Asha Patil"}})
+
+
+def test_blank_or_whitespace_signatory_is_not_a_signature():
+    definition = parse_definition(PHOTO_VIDEO_CONSENT)
+    for value in ({"name": ""}, {"name": "   "}, {}, None, "Asha"):
+        assert not consent_signed(definition, {"patient_signature": value})
+
+
+def test_all_optional_signatures_need_at_least_one():
+    definition = _signature_form(
+        {"name": "a", "label": "A", "type": "signature"},
+        {"name": "b", "label": "B", "type": "signature"},
+    )
+    assert not consent_signed(definition, {})
+    assert consent_signed(definition, {"b": {"name": "Someone"}})
+
+
+def test_every_required_signature_must_be_present():
+    definition = _signature_form(
+        {"name": "a", "label": "A", "type": "signature", "required": True},
+        {"name": "b", "label": "B", "type": "signature", "required": True},
+    )
+    assert not consent_signed(definition, {"a": {"name": "One"}})
+    assert consent_signed(definition, {"a": {"name": "One"}, "b": {"name": "Two"}})
+
+
+def test_form_without_signature_fields_is_never_unsigned():
+    definition = _signature_form({"name": "note", "label": "Note"})
+    assert consent_signed(definition, {})

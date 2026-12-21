@@ -18,6 +18,13 @@ out/
 .env.*.local
 !.env.example
 
+# Database dumps from the production `backup` service - these ARE patient records.
+backups/
+
+# Photographed reference forms: 57 MB, and one page carries a real patient's
+# handwritten name. The digitised versions live in backend/app/seeds/.
+Seva hospital Forms.pdf
+
 # Editors / OS
 .DS_Store
 .idea/

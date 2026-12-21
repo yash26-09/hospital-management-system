@@ -2,16 +2,32 @@
 
 `OPD_CASE_PAPER` is the clinic's real two-sheet pad (see opd_case_paper.py).
 `PHOTO_VIDEO_CONSENT` is the consent that unlocks media upload, and doubles as
-the example exercising consent_text / signature / media. Further paper forms are
-added as schema rows, not code: `python -m app.cli import-schema form.json`.
+the example exercising consent_text / signature / media.
+
+The rest are the clinic's other paper forms, digitised from
+"Seva hospital Forms.pdf" (see each module's docstring for the page and any
+transcription notes). Further forms can also be added as schema rows without a
+deploy: `python -m app.cli import-schema form.json`.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from app.seeds.admission_discharge import ADMISSION_DISCHARGE_RECORD
+from app.seeds.clinical_sheets import (
+    ADVICE_TREATMENT_SHEET,
+    CONSULTANT_NOTES,
+    DAILY_ROUND_SHEET,
+    FIRST_CONSULTATION_REPORT,
+    INVESTIGATION_SHEET,
+    MEDICATION_SHEET,
+    SYSTEMIC_REVIEW,
+)
+from app.seeds.consents import BT_CONSENT, OPERATION_PROCEDURE_CONSENT, SURGERY_CONSENT
 from app.seeds.ipd_case_paper import IPD_CASE_PAPER
 from app.seeds.opd_case_paper import OPD_CASE_PAPER
+from app.seeds.surgery import OPERATION_NOTES, OPERATION_RECORD, PREOPERATIVE_CHECKLIST
 
 PHOTO_VIDEO_CONSENT: dict[str, Any] = {
     "key": "photo_video_consent",
@@ -116,7 +132,35 @@ PHOTO_VIDEO_CONSENT: dict[str, Any] = {
 }
 
 
-ALL_SEED_SCHEMAS: list[dict[str, Any]] = [OPD_CASE_PAPER, IPD_CASE_PAPER, PHOTO_VIDEO_CONSENT]
+#: The clinic's paper forms that are not the OPD/IPD case papers, in roughly
+#: the order a patient meets them.
+CLINIC_FORMS: list[dict[str, Any]] = [
+    # admission
+    ADMISSION_DISCHARGE_RECORD,
+    FIRST_CONSULTATION_REPORT,
+    SYSTEMIC_REVIEW,
+    INVESTIGATION_SHEET,
+    CONSULTANT_NOTES,
+    # on the ward
+    DAILY_ROUND_SHEET,
+    ADVICE_TREATMENT_SHEET,
+    MEDICATION_SHEET,
+    # consents
+    BT_CONSENT,
+    SURGERY_CONSENT,
+    OPERATION_PROCEDURE_CONSENT,
+    # theatre
+    PREOPERATIVE_CHECKLIST,
+    OPERATION_RECORD,
+    OPERATION_NOTES,
+]
+
+ALL_SEED_SCHEMAS: list[dict[str, Any]] = [
+    OPD_CASE_PAPER,
+    IPD_CASE_PAPER,
+    PHOTO_VIDEO_CONSENT,
+    *CLINIC_FORMS,
+]
 
 #: The form the "New patient" button opens. Registration and the first case
 #: paper are one act of filling on paper, so they are one form here too.

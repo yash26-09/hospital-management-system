@@ -23,6 +23,7 @@ import { buttonVariants } from "@/components/ui/button";
 import {
   api,
   ApiError,
+  describeIssues,
   INTAKE_FORM_KEY,
   type Patient,
   type ValidationIssue,
@@ -80,7 +81,7 @@ export default function NewPatientPage() {
       } catch (caught) {
         if (caught instanceof ApiError && caught.issues?.length) {
           setIssues(caught.issues);
-          setError(`${caught.issues.length} field(s) need attention.`);
+          setError(describeIssues(caught.issues));
         } else {
           setError(caught instanceof ApiError ? caught.message : "Could not save this case paper");
         }
@@ -114,7 +115,7 @@ export default function NewPatientPage() {
     } catch (caught) {
       if (caught instanceof ApiError && caught.issues?.length) {
         setIssues(caught.issues);
-        setError(`${caught.issues.length} field(s) need attention before submitting.`);
+        setError(describeIssues(caught.issues, " before submitting"));
       }
     }
   };

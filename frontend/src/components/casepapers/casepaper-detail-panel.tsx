@@ -188,9 +188,20 @@ export function CasepaperDetailPanel({
       .catch(() => setHistory([]));
   }, [tab, history, row.id]);
 
-  const documents = media.filter((asset) => asset.kind === "document");
-  const images = media.filter((asset) => asset.kind === "image");
-  const videos = media.filter((asset) => asset.kind === "video");
+  // Media attaches to consent forms, never to the case paper itself. So for a
+  // consent, show what is attached to THIS form; for anything else (an OPD
+  // sheet has none of its own) show the patient's media, and say so - before,
+  // it showed the patient's media under labels that implied it was this sheet's.
+  const scopedToThisForm = Boolean(instance?.unlocks_media);
+  const shown = scopedToThisForm
+    ? media.filter((asset) => asset.form_instance_id === row.id)
+    : media;
+  const scopeNote = scopedToThisForm
+    ? "Attached to this consent."
+    : "From all of this patient's consents - not specific to this casepaper.";
+  const documents = shown.filter((asset) => asset.kind === "document");
+  const images = shown.filter((asset) => asset.kind === "image");
+  const videos = shown.filter((asset) => asset.kind === "video");
 
   const openPdf = async () => {
     const response = await fetch(api.formInstancePdfUrl(row.id), {
@@ -312,7 +323,7 @@ export function CasepaperDetailPanel({
 
             <Card
               icon={FileText}
-              title="Recent Documents"
+              title={scopedToThisForm ? "Documents" : "Patient Documents"}
               action={
                 documents.length > 3 ? (
                   <button
@@ -331,6 +342,7 @@ export function CasepaperDetailPanel({
                 </p>
               ) : (
                 <ul className="divide-y">
+                  <li className="pb-1.5 text-xs text-muted-foreground">{scopeNote}</li>
                   {documents.slice(0, 3).map((asset) => (
                     <DocumentRow key={asset.id} asset={asset} />
                   ))}
@@ -340,7 +352,7 @@ export function CasepaperDetailPanel({
 
             <Card
               icon={ImageIcon}
-              title="Media Preview"
+              title={scopedToThisForm ? "Consent Media" : "Patient Media"}
               action={
                 images.length + videos.length > 3 ? (
                   <button
@@ -358,11 +370,14 @@ export function CasepaperDetailPanel({
                   No images or videos. These unlock from a signed photo/video consent.
                 </p>
               ) : (
-                <div className="grid grid-cols-3 gap-2">
-                  {[...images, ...videos].slice(0, 3).map((asset) => (
-                    <MediaTile key={asset.id} asset={asset} />
-                  ))}
-                </div>
+                <>
+                  <p className="mb-2 text-xs text-muted-foreground">{scopeNote}</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[...images, ...videos].slice(0, 3).map((asset) => (
+                      <MediaTile key={asset.id} asset={asset} />
+                    ))}
+                  </div>
+                </>
               )}
             </Card>
 

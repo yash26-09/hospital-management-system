@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Dashboard - the numbers the front desk needs before opening the ledger.
+ * Dashboard - the clinic's home screen: today's numbers and recent casepapers.
  *
  * Each tile is a `total` from an existing list endpoint fetched with `limit=1`,
  * so the page costs four small counts rather than pulling any records.
@@ -12,7 +12,6 @@ import Link from "next/link";
 import { CircleAlert, FileText, Images, Users } from "lucide-react";
 
 import { StatusBadge } from "@/components/ui/status-badge";
-import { buttonVariants } from "@/components/ui/button";
 import { api, type CasepaperRow } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 
@@ -33,14 +32,12 @@ function Tile({
   icon: React.ElementType;
   label: string;
   value: number | null;
-  href: string;
+  /** Omit for a count with no list screen behind it - it renders unlinked. */
+  href?: string;
   tone?: "primary" | "warning";
 }) {
-  return (
-    <Link
-      href={href}
-      className="rounded-2xl border bg-card p-4 transition-shadow hover:shadow-md"
-    >
+  const body = (
+    <>
       <span
         className={
           tone === "warning"
@@ -52,6 +49,12 @@ function Tile({
       </span>
       <p className="mt-3 text-2xl font-bold tabular-nums">{value ?? "—"}</p>
       <p className="text-sm text-muted-foreground">{label}</p>
+    </>
+  );
+  if (!href) return <div className="rounded-2xl border bg-card p-4">{body}</div>;
+  return (
+    <Link href={href} className="rounded-2xl border bg-card p-4 transition-shadow hover:shadow-md">
+      {body}
     </Link>
   );
 }
@@ -88,17 +91,12 @@ export default function DashboardPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Tile icon={Users} label="Patients" value={stats?.patients ?? null} href="/patients" />
-        <Tile
-          icon={FileText}
-          label="Casepapers"
-          value={stats?.casepapers ?? null}
-          href="/casepapers"
-        />
+        {/* Unlinked while the Casepaper Ledger is hidden (see app/(app)/_casepapers). */}
+        <Tile icon={FileText} label="Casepapers" value={stats?.casepapers ?? null} />
         <Tile
           icon={CircleAlert}
           label="Drafts to finish"
           value={stats?.drafts ?? null}
-          href="/casepapers"
           tone="warning"
         />
         <Tile icon={Images} label="Media files" value={stats?.media ?? null} href="/media-library" />
@@ -107,12 +105,6 @@ export default function DashboardPage() {
       <section className="rounded-2xl border bg-card">
         <header className="flex items-center gap-3 border-b px-4 py-3">
           <h2 className="flex-1 text-sm font-semibold">Recent casepapers</h2>
-          <Link
-            href="/casepapers"
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
-          >
-            View ledger
-          </Link>
         </header>
         {recent.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-muted-foreground">
