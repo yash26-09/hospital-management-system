@@ -5,8 +5,9 @@
 import { useFormContext } from "react-hook-form";
 
 import { useFieldError } from "@/components/form-engine/field-shell";
+import { useFormLanguage } from "@/components/form-engine/language";
 import { Label } from "@/components/ui/label";
-import type { FormField } from "@/types/form-schema";
+import { labelOf, type FormField } from "@/types/form-schema";
 
 const DEFAULT_OPTIONS = [
   { value: "yes", label: "Yes" },
@@ -17,12 +18,13 @@ const DEFAULT_OPTIONS = [
 export function YesNoGridField({ field }: { field: FormField }) {
   const { register } = useFormContext();
   const error = useFieldError(field.name);
+  const { lang } = useFormLanguage();
   const options = field.options?.length ? field.options : DEFAULT_OPTIONS;
 
   return (
     <div className="col-span-1 space-y-2 sm:col-span-12">
       <Label>
-        {field.label}
+        {labelOf(field, lang)}
         {field.required && <span className="ml-1 text-destructive">*</span>}
       </Label>
 
@@ -38,7 +40,7 @@ export function YesNoGridField({ field }: { field: FormField }) {
                   key={option.value}
                   className="w-20 px-2 py-1.5 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground"
                 >
-                  {option.label}
+                  {labelOf(option, lang)}
                 </th>
               ))}
             </tr>
@@ -47,17 +49,14 @@ export function YesNoGridField({ field }: { field: FormField }) {
             {(field.grid_rows ?? []).map((row) => (
               <tr key={row.name} className="border-t">
                 <td className="px-3 py-1.5">
-                  {row.label}
-                  {row.label_mr && (
-                    <span className="ml-2 text-muted-foreground">{row.label_mr}</span>
-                  )}
+                  {labelOf(row, lang)}
                 </td>
                 {options.map((option) => (
                   <td key={option.value} className="px-2 py-1.5 text-center">
                     <input
                       type="radio"
                       value={option.value}
-                      aria-label={`${row.label}: ${option.label}`}
+                      aria-label={`${labelOf(row, lang)}: ${labelOf(option, lang)}`}
                       className="size-4 accent-[var(--primary)]"
                       {...register(`${field.name}.${row.name}`)}
                     />

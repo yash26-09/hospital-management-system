@@ -23,6 +23,7 @@ import { FormProvider, useForm, useWatch, type UseFormReturn } from "react-hook-
 
 import { FormEngineContext } from "@/components/form-engine/context";
 import { FieldRenderer } from "@/components/form-engine/field-renderer";
+import { LanguageSwitcher, useFormLanguage } from "@/components/form-engine/language";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FORM_LEVEL_ISSUE, type ValidationIssue } from "@/lib/api";
@@ -33,6 +34,7 @@ import {
   fieldNamesForPage,
   isVisible,
   pagesOf,
+  titleOf,
   sectionsForPage,
   type FormData,
   type FormDefinition,
@@ -81,15 +83,20 @@ function VisibilityGate({
 }
 
 function Section({ section }: { section: FormSection }) {
+  const { lang } = useFormLanguage();
+  const title = titleOf(section, lang);
+
   const body = (
     <Card>
       {(section.title || section.description) && (
         <CardHeader>
           {section.title && (
             <CardTitle>
-              {section.title}
-              {section.title_mr && (
-                <span className="ml-2 font-normal text-muted-foreground">{section.title_mr}</span>
+              {title}
+              {/* Keep the English beside a translation - the printed sheet is
+                  bilingual and staff move between the two. */}
+              {lang !== "en" && title !== section.title && (
+                <span className="ml-2 font-normal text-muted-foreground">{section.title}</span>
               )}
             </CardTitle>
           )}
@@ -275,9 +282,11 @@ export function FormRenderer({
     <FormEngineContext.Provider value={engineContext}>
       <FormProvider {...form}>
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {pages.length > 1 && (
-            <PageTabs pages={pages} current={page} onSelect={goTo} />
-          )}
+          <div className="no-print flex flex-wrap items-center gap-3">
+            {pages.length > 1 && <PageTabs pages={pages} current={page} onSelect={goTo} />}
+            <div className="flex-1" />
+            <LanguageSwitcher />
+          </div>
 
           <fieldset disabled={readOnly} className="space-y-4">
             {visibleSections.map((section) => (

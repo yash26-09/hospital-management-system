@@ -203,6 +203,8 @@ export interface FormSchemaSummary {
   description: string | null;
   is_active: boolean;
   unlocks_media: boolean;
+  /** Hidden from the form picker; reached only by choosing a branch. */
+  opened_by_choice: boolean;
 }
 
 export interface FormInstanceSummary {
@@ -398,7 +400,8 @@ export const api = {
   updateFormInstance: (id: string, body: { data?: FormAnswers; status?: FormStatus }) =>
     apiFetch<FormInstance>(`/form-instances/${id}`, { method: "PATCH", body }),
 
-  formInstancePdfUrl: (id: string) => `${API_BASE}/form-instances/${id}/pdf`,
+  formInstancePdfUrl: (id: string, lang: "en" | "mr" | "hi" = "en") =>
+    `${API_BASE}/form-instances/${id}/pdf?lang=${lang}`,
 
   listMedia: (params: { patient_id?: string; form_instance_id?: string; limit?: number } = {}) =>
     apiFetch<Page<MediaAsset>>(`/media?${query(params)}`),

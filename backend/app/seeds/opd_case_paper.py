@@ -212,10 +212,24 @@ OPD_CASE_PAPER: dict[str, Any] = {
         "The clinic's two-sheet OPD pad: registration and first visit on page 1, "
         "follow-up visits on page 2."
     ),
-    # If the patient is being admitted, the indoor folder is what gets filled
-    # next. Offered on submit, never opened automatically - most OPD patients go
-    # home.
-    "next_form_key": "ipd_case_paper",
+    # What happens after the OPD visit is a clinical decision, so it is offered
+    # as a choice. Most patients go home and pick nothing at all.
+    "next_forms": [
+        {
+            "key": "ipd_case_paper",
+            "label": "Patient is being admitted",
+            "label_mr": "रुग्णाला दाखल करायचे आहे",
+            "label_hi": "रोगी को भर्ती करना है",
+            "description": "Opens the indoor admission folder.",
+        },
+        {
+            "key": "consultation_record",
+            "label": "Patient is going for surgery",
+            "label_mr": "रुग्णावर शस्त्रक्रिया करायची आहे",
+            "label_hi": "रोगी की शल्यक्रिया होनी है",
+            "description": "Opens the surgical consent (संमती पत्र) and consultation folder.",
+        },
+    ],
     "sections": [
         # ------------------------------------------------------------------
         # Page 1 - registration header + first visit
