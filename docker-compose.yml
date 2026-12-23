@@ -42,7 +42,7 @@ services:
       context: ./frontend
       target: dev
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8010/api/v1
+      NEXT_PUBLIC_API_URL: /api/v1
       WATCHPACK_POLLING: "true"
     depends_on:
       - api
