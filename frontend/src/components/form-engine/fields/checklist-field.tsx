@@ -5,10 +5,12 @@
 import { useFormContext } from "react-hook-form";
 
 import { FieldShell } from "@/components/form-engine/field-shell";
-import type { FieldWidth, FormField } from "@/types/form-schema";
+import { useFormLanguage } from "@/components/form-engine/language";
+import { labelOf, type FieldWidth, type FormField } from "@/types/form-schema";
 
 export function ChecklistField({ field, width }: { field: FormField; width: FieldWidth }) {
   const { register } = useFormContext();
+  const { lang } = useFormLanguage();
 
   return (
     <FieldShell field={field} width={width}>
@@ -22,8 +24,7 @@ export function ChecklistField({ field, width }: { field: FormField; width: Fiel
               className="size-4 accent-[var(--primary)]"
               {...register(field.name)}
             />
-            {option.label}
-            {option.label_mr && <span className="text-muted-foreground">/ {option.label_mr}</span>}
+            {labelOf(option, lang)}
           </label>
         ))}
       </div>

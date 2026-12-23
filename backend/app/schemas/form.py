@@ -24,6 +24,8 @@ class FormSchemaSummary(BaseModel):
     description: str | None
     is_active: bool
     unlocks_media: bool
+    #: Hidden from the form picker; reached only via a branch choice.
+    opened_by_choice: bool = False
 
 
 class FormSchemaOut(FormSchemaSummary):

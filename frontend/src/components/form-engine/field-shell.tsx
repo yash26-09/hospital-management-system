@@ -3,9 +3,10 @@
 import * as React from "react";
 import { useFormContext } from "react-hook-form";
 
+import { useFormLanguage } from "@/components/form-engine/language";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { WIDTH_CLASS, type FieldWidth, type FormField } from "@/types/form-schema";
+import { labelOf, WIDTH_CLASS, type FieldWidth, type FormField } from "@/types/form-schema";
 
 /** Resolve a nested RHF error such as `prescription.0.medicine`. */
 export function errorAt(errors: unknown, path: string): string | undefined {
@@ -40,16 +41,19 @@ export function FieldShell({
   labelFor?: string;
 }) {
   const error = useFieldError(field.name);
+  const { lang } = useFormLanguage();
 
   return (
     <div className={cn(WIDTH_CLASS[width], "space-y-1.5", className)}>
       <Label htmlFor={labelFor ?? field.name}>
-        {field.label}
+        {labelOf(field, lang)}
         {field.unit && <span className="ml-1 normal-case text-muted-foreground/80">({field.unit})</span>}
         {field.required && <span className="ml-1 text-destructive">*</span>}
-        {field.label_mr && (
+        {/* In a translated view, keep the English alongside: staff mix the two,
+            and the printed sheet is bilingual. */}
+        {lang !== "en" && labelOf(field, lang) !== field.label && (
           <span className="ml-2 normal-case tracking-normal text-muted-foreground/70">
-            {field.label_mr}
+            {field.label}
           </span>
         )}
       </Label>

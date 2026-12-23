@@ -106,7 +106,7 @@ export default function NewPatientPage() {
       const finished = await api.updateFormInstance(id, { status: "submitted" });
       // If the schema names a follow-on sheet, offer it instead of navigating
       // away - this is the OPD -> admission hand-off.
-      if (definition?.next_form_key) {
+      if ((definition?.next_forms ?? []).length > 0) {
         setDone(finished.patient_id);
         return;
       }
@@ -126,11 +126,11 @@ export default function NewPatientPage() {
     return <p className="text-sm text-muted-foreground">Loading case paper...</p>;
   }
 
-  if (done && definition.next_form_key) {
+  if (done && (definition.next_forms ?? []).length > 0) {
     return (
       <div className="mx-auto max-w-2xl">
         <NextFormPrompt
-          nextFormKey={definition.next_form_key}
+          options={definition.next_forms ?? []}
           patientId={done}
           completedTitle={title}
           onDismiss={() => router.push(`/patients/${done}`)}

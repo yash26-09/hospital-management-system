@@ -45,22 +45,22 @@ seva_hospital/
 
 ## Running it
 
-Python is not required on the host — everything runs in Docker.
+Everything runs in Docker — Python is not required on the host.
 
 ```bash
 cp backend/.env.example backend/.env        # fill in the R2 keys
-cp frontend/.env.example frontend/.env.local
+cp frontend/.env.example frontend/.env
 docker compose up --build
 ```
 
-The API container waits for Postgres, runs `alembic upgrade head`, seeds an admin
-user and the starting form schemas (`opd_case_paper`, `photo_video_consent`),
-then serves with reload.
+The API container waits for Postgres, runs `alembic upgrade head`, seeds the
+admin user and the form schemas, then serves with reload. The web container
+runs `next dev` against the mounted source, so edits on either side hot-reload.
 
 Host ports are 3010 / 8010 / 5434 rather than the usual 3000 / 8000 / 5432,
 because other projects on this machine already hold those. Change them in
-`docker-compose.yml` (and `NEXT_PUBLIC_API_URL` + `CORS_ORIGINS` to match) if you
-want the conventional ones.
+`docker-compose.yml` (and `NEXT_PUBLIC_API_URL` + `CORS_ORIGINS` to match) if
+you want the conventional ones.
 
 | | |
 |---|---|
@@ -72,13 +72,24 @@ want the conventional ones.
 Useful commands:
 
 ```bash
+docker compose up -d                  # start in the background
+docker compose logs -f api            # follow the API
+docker compose stop                   # stop cleanly (Postgres included)
+
+docker compose exec api pytest
+docker compose exec api ruff check .
 docker compose exec api alembic revision --autogenerate -m "add x"
 docker compose exec api alembic upgrade head
-docker compose exec api pytest
 docker compose exec api python -m app.cli create-user dr@sevahospital.in pw123456 doctor "Dr Jayshree Nikam"
-docker compose exec api python -m app.cli import-schema forms/discharge_summary.json
-docker compose --profile edge up          # exercise the Caddy edge locally
+docker compose exec api python -m app.cli import-schema my_form.json
+docker compose exec api python -m app.cli seed --update   # refresh seeded definitions (dev only)
+
+docker compose --profile edge up      # exercise the Caddy edge locally
 ```
+
+PDF export and video thumbnails work out of the box — the API image already
+carries WeasyPrint's native libraries, the Noto fonts for Devanagari, and
+FFmpeg.
 
 ---
 

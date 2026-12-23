@@ -10,8 +10,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.seeds.consultation_record import CONSULTATION_RECORD
+from app.seeds.discharge_summary import DISCHARGE_SUMMARY
 from app.seeds.ipd_case_paper import IPD_CASE_PAPER
 from app.seeds.opd_case_paper import OPD_CASE_PAPER
+from app.seeds.translations import localize
 
 PHOTO_VIDEO_CONSENT: dict[str, Any] = {
     "key": "photo_video_consent",
@@ -116,7 +119,19 @@ PHOTO_VIDEO_CONSENT: dict[str, Any] = {
 }
 
 
-ALL_SEED_SCHEMAS: list[dict[str, Any]] = [OPD_CASE_PAPER, IPD_CASE_PAPER, PHOTO_VIDEO_CONSENT]
+#: Every seeded form, with Marathi and Hindi filled in from the shared glossary.
+#: Forms are authored in English; `localize` supplies the other two languages so
+#: a new form does not have to repeat translations that already exist.
+ALL_SEED_SCHEMAS: list[dict[str, Any]] = [
+    localize(raw)
+    for raw in (
+        OPD_CASE_PAPER,
+        IPD_CASE_PAPER,
+        DISCHARGE_SUMMARY,
+        CONSULTATION_RECORD,
+        PHOTO_VIDEO_CONSENT,
+    )
+]
 
 #: The form the "New patient" button opens. Registration and the first case
 #: paper are one act of filling on paper, so they are one form here too.

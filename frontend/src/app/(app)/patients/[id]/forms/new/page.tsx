@@ -23,7 +23,9 @@ export default function NewFormPage() {
   React.useEffect(() => {
     api
       .listFormSchemas()
-      .then(setSchemas)
+      // Forms like the surgical consent are reached only by choosing the
+      // branch that opens them, so they never appear in this list.
+      .then((all) => setSchemas(all.filter((schema) => !schema.opened_by_choice)))
       .catch(() => setError("Could not load the list of forms"));
   }, []);
 

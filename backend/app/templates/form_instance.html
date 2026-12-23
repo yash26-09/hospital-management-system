@@ -94,7 +94,7 @@
     </div>
 
     <div class="form-title">
-      {{ title }}{% if title_mr %} / {{ title_mr }}{% endif %}
+      {{ title }}{% if title_en and title_en != title %} / {{ title_en }}{% endif %}
     </div>
 
     <div class="patient-bar">
@@ -109,8 +109,8 @@
     {% for entry in sections %}
       {% set section = entry.section %}
       <section class="{% if entry.starts_page %}sheet-break{% endif %}">
-        {% if section.title %}
-          <h2>{{ section.title }}{% if section.title_mr %} / {{ section.title_mr }}{% endif %}</h2>
+        {% if entry.title %}
+          <h2>{{ entry.title }}</h2>
         {% endif %}
         <div class="grid">
           {% for item in entry.fields %}
@@ -119,16 +119,16 @@
               <div class="f full"><hr /></div>
             {% elif f.type in ('static_text', 'consent_text') %}
               <div class="f full">
-                {% if f.label %}<div class="label">{{ f.label }}</div>{% endif %}
-                <div class="consent">{{ f.text_mr or f.text or '' }}</div>
+                {% if item.label %}<div class="label">{{ item.label }}</div>{% endif %}
+                <div class="consent">{{ item.text }}</div>
               </div>
             {% elif f.type == 'table' %}
               <div class="f full">
-                <div class="label">{{ f.label }}</div>
+                <div class="label">{{ item.label }}</div>
                 <table>
                   <thead>
                     <tr>
-                      {% for col in f.columns %}<th>{{ col.label }}</th>{% endfor %}
+                      {% for col in item.columns %}<th>{{ col.label }}</th>{% endfor %}
                     </tr>
                   </thead>
                   <tbody>
@@ -146,13 +146,13 @@
               </div>
             {% elif f.type == 'yes_no_grid' %}
               <div class="f full">
-                <div class="label">{{ f.label }}</div>
+                <div class="label">{{ item.label }}</div>
                 <table>
                   <tbody>
-                    {% for grid_row in f.grid_rows %}
+                    {% for grid_row in item.grid_rows %}
                       <tr>
                         <td style="width: 70%">{{ grid_row.label }}</td>
-                        <td>{{ (item.value or {}).get(grid_row.name, '') }}</td>
+                        <td>{{ (item.value or {}).get(grid_row.row.name, '') }}</td>
                       </tr>
                     {% endfor %}
                   </tbody>
@@ -161,12 +161,12 @@
             {% elif f.type == 'signature' %}
               <div class="f half signature">
                 <div class="line"></div>
-                <div class="label">{{ f.label }}</div>
+                <div class="label">{{ item.label }}</div>
                 <div>{{ item.display }}</div>
               </div>
             {% else %}
               <div class="f {{ f.width }}">
-                <div class="label">{{ f.label }}{% if f.unit %} ({{ f.unit }}){% endif %}</div>
+                <div class="label">{{ item.label }}{% if f.unit %} ({{ f.unit }}){% endif %}</div>
                 <div class="value">{{ item.display }}</div>
               </div>
             {% endif %}

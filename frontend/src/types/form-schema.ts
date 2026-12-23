@@ -35,12 +35,14 @@ export interface FieldOption {
   value: string;
   label: string;
   label_mr?: string | null;
+  label_hi?: string | null;
 }
 
 export interface GridRow {
   name: string;
   label: string;
   label_mr?: string | null;
+  label_hi?: string | null;
 }
 
 export interface VisibleWhen {
@@ -54,6 +56,7 @@ export interface FormField {
   name: string;
   label: string;
   label_mr?: string | null;
+  label_hi?: string | null;
   type: FieldType;
   required?: boolean;
   placeholder?: string | null;
@@ -77,6 +80,7 @@ export interface FormField {
 
   text?: string | null;
   text_mr?: string | null;
+  text_hi?: string | null;
 
   accept?: Array<"image" | "video" | "document" | "audio"> | null;
   multiple?: boolean;
@@ -91,6 +95,7 @@ export interface FormSection {
   id: string;
   title?: string | null;
   title_mr?: string | null;
+  title_hi?: string | null;
   description?: string | null;
   columns?: 1 | 2 | 3 | 4;
   /** Which printed sheet this section belongs to. >1 page turns on the wizard. */
@@ -99,16 +104,30 @@ export interface FormSection {
   visibleWhen?: VisibleWhen | null;
 }
 
+/** One branch offered after a form is submitted - a decision, not a filename. */
+export interface NextForm {
+  key: string;
+  label: string;
+  label_mr?: string | null;
+  label_hi?: string | null;
+  description?: string | null;
+}
+
 export interface FormDefinition {
   key: string;
   title: string;
   title_mr?: string | null;
+  title_hi?: string | null;
   version: number;
   category: string;
   description?: string | null;
   unlocks_media?: boolean;
-  /** The form usually filled after this one. Offered on submit, never auto-opened. */
+  /** Shorthand for a single unconditional follow-on; folded into `next_forms`. */
   next_form_key?: string | null;
+  /** Branches offered on submit. Nothing opens until one is chosen. */
+  next_forms?: NextForm[];
+  /** Hidden from the form picker; reached only by choosing a branch. */
+  opened_by_choice?: boolean;
   sections: FormSection[];
 }
 
@@ -229,4 +248,67 @@ export function patientFieldMap(definition: FormDefinition): Record<string, stri
     }
   }
   return out;
+}
+
+// --- language ---------------------------------------------------------------
+
+export const FORM_LANGUAGES = [
+  { value: "en", label: "English", short: "EN" },
+  { value: "mr", label: "मराठी", short: "मर" },
+  { value: "hi", label: "हिंदी", short: "हि" },
+] as const;
+
+export type FormLanguage = (typeof FORM_LANGUAGES)[number]["value"];
+
+export const DEFAULT_FORM_LANGUAGE: FormLanguage = "en";
+
+/** Anything carrying an English label plus optional translations. */
+interface Translatable {
+  label: string;
+  label_mr?: string | null;
+  label_hi?: string | null;
+}
+
+/**
+ * Resolve a label for the chosen language, falling back to English.
+ *
+ * Falling back rather than showing a blank is deliberate: clinical
+ * abbreviations (B.P., L.M.P., C.V.S.) are intentionally never translated, and
+ * a half-translated form should still be completely readable.
+ */
+export function labelOf(item: Translatable, lang: FormLanguage): string {
+  if (lang === "mr") return item.label_mr || item.label;
+  if (lang === "hi") return item.label_hi || item.label;
+  return item.label;
+}
+
+/** Section and form titles, which use `title` instead of `label`. */
+export function titleOf(
+  item: { title?: string | null; title_mr?: string | null; title_hi?: string | null },
+  lang: FormLanguage,
+): string {
+  const english = item.title ?? "";
+  if (lang === "mr") return item.title_mr || english;
+  if (lang === "hi") return item.title_hi || english;
+  return english;
+}
+
+/**
+ * Consent and undertaking bodies.
+ *
+ * These are never machine-translated - they are legal wording a patient signs
+ * against, so only a translation the clinic actually entered is shown. When one
+ * does not exist the printed original stands, whatever language it is in.
+ */
+export function consentTextOf(field: FormField, lang: FormLanguage): string {
+  const english = field.text ?? "";
+  if (lang === "mr") return field.text_mr || english;
+  if (lang === "hi") return field.text_hi || english;
+  return english;
+}
+
+/** True when the body shown is not in the language the user asked for. */
+export function consentTextIsUntranslated(field: FormField, lang: FormLanguage): boolean {
+  if (lang === "en") return false;
+  return !(lang === "mr" ? field.text_mr : field.text_hi);
 }

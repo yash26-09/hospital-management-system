@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, select
@@ -238,14 +239,21 @@ async def update_form_instance(
 
 @router.get("/{instance_id}/pdf")
 async def export_pdf(
-    instance_id: uuid.UUID, db: DbSession, actor: ClinicalUser, request: Request
+    instance_id: uuid.UUID,
+    db: DbSession,
+    actor: ClinicalUser,
+    request: Request,
+    lang: Literal["en", "mr", "hi"] = "en",
 ) -> Response:
     """Printable case paper. Small documents, so streaming straight back is fine -
     unlike patient media, which never passes through this server."""
     instance = await _get_instance_or_404(db, instance_id)
     patient = await get_patient_or_404(db, instance.patient_id)
 
-    payload = await pdf.render_form_instance(instance, instance.schema, patient)
+    try:
+        payload = await pdf.render_form_instance(instance, instance.schema, patient, lang)
+    except pdf.PdfEngineUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
     await audit.record(
         db,
         action=AuditAction.export_pdf,

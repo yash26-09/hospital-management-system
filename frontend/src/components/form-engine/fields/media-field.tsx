@@ -17,12 +17,13 @@ import { Download, FileText, Lock, Upload, X } from "lucide-react";
 import { useController, useFormContext, useWatch } from "react-hook-form";
 
 import { useFormEngineContext } from "@/components/form-engine/context";
+import { useFormLanguage } from "@/components/form-engine/language";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { api, type MediaAsset } from "@/lib/api";
 import { acceptAttribute, uploadFile } from "@/lib/upload";
 import { cn, formatBytes } from "@/lib/utils";
-import type { FormField } from "@/types/form-schema";
+import { labelOf, type FormField } from "@/types/form-schema";
 
 interface PendingUpload {
   id: string;
@@ -116,6 +117,7 @@ function AssetTile({ asset, onRemove }: { asset: MediaAsset; onRemove: () => voi
 export function MediaField({ field }: { field: FormField }) {
   const { patientId, formInstanceId, readOnly, definition } = useFormEngineContext();
   const { control } = useFormContext();
+  const { lang } = useFormLanguage();
   const { field: controlled } = useController({ name: field.name, control });
 
   const assetIds = React.useMemo(
@@ -201,7 +203,7 @@ export function MediaField({ field }: { field: FormField }) {
   return (
     <div className="col-span-1 space-y-2 sm:col-span-12">
       <Label>
-        {field.label}
+        {labelOf(field, lang)}
         {field.required && <span className="ml-1 text-destructive">*</span>}
       </Label>
 

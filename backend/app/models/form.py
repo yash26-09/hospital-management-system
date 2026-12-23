@@ -44,6 +44,20 @@ class FormSchema(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
 
     instances: Mapped[list["FormInstance"]] = relationship(back_populates="schema")
 
+    @property
+    def opened_by_choice(self) -> bool:
+        """Hidden from the "pick a form" list; reached only via a branch choice.
+
+        Read from the definition rather than stored as a column - it is a
+        property of the form's design, and schemas already version themselves.
+        """
+        return bool((self.definition or {}).get("opened_by_choice", False))
+
+    @property
+    def next_forms(self) -> list[dict]:
+        """Branches offered after this form is submitted."""
+        return list((self.definition or {}).get("next_forms") or [])
+
     __table_args__ = (UniqueConstraint("key", "version", name="uq_form_schemas_key_version"),)
 
 

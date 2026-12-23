@@ -15,10 +15,14 @@ import { SignatureField } from "@/components/form-engine/fields/signature-field"
 import { TableField } from "@/components/form-engine/fields/table-field";
 import { YesNoGridField } from "@/components/form-engine/fields/yes-no-grid-field";
 import { FieldShell, useFieldError } from "@/components/form-engine/field-shell";
+import { useFormLanguage } from "@/components/form-engine/language";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
+  consentTextIsUntranslated,
+  consentTextOf,
   defaultWidthFor,
+  labelOf,
   isVisible,
   WIDTH_CLASS,
   type FieldWidth,
@@ -38,6 +42,7 @@ const HTML_INPUT_TYPE: Partial<Record<FormField["type"], string>> = {
 function ScalarInput({ field }: { field: FormField }) {
   const { register } = useFormContext();
   const invalid = Boolean(useFieldError(field.name));
+  const { lang } = useFormLanguage();
 
   if (field.type === "textarea") {
     return (
@@ -57,8 +62,7 @@ function ScalarInput({ field }: { field: FormField }) {
         <option value="">--</option>
         {(field.options ?? []).map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
-            {option.label_mr ? ` / ${option.label_mr}` : ""}
+            {labelOf(option, lang)}
           </option>
         ))}
       </Select>
@@ -76,7 +80,7 @@ function ScalarInput({ field }: { field: FormField }) {
               className="size-4 accent-[var(--primary)]"
               {...register(field.name)}
             />
-            {option.label}
+            {labelOf(option, lang)}
           </label>
         ))}
       </div>
@@ -101,6 +105,7 @@ function ScalarInput({ field }: { field: FormField }) {
 
 function CheckboxField({ field, width }: { field: FormField; width: FieldWidth }) {
   const { register } = useFormContext();
+  const { lang } = useFormLanguage();
   return (
     <div className={cn(WIDTH_CLASS[width], "flex items-start gap-2.5 pt-5")}>
       <input
@@ -110,30 +115,41 @@ function CheckboxField({ field, width }: { field: FormField; width: FieldWidth }
         {...register(field.name)}
       />
       <label htmlFor={field.name} className="text-sm leading-tight">
-        {field.label}
+        {labelOf(field, lang)}
         {field.help && <span className="block text-xs text-muted-foreground">{field.help}</span>}
       </label>
     </div>
   );
 }
 
+/**
+ * Consent and undertaking bodies.
+ *
+ * Never machine-translated: this is wording a patient signs against, so only a
+ * translation the clinic actually entered is shown. When one is missing the
+ * printed original stands and a note says so, rather than silently showing
+ * different words than the language selector implies.
+ */
 function ConsentText({ field, width }: { field: FormField; width: FieldWidth }) {
+  const { lang } = useFormLanguage();
+  const body = consentTextOf(field, lang);
+  const untranslated = consentTextIsUntranslated(field, lang);
+
   return (
     <div className={cn(WIDTH_CLASS[width], "space-y-1.5")}>
       {field.label && (
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {field.label}
+          {labelOf(field, lang)}
         </p>
       )}
       <div className="max-h-72 overflow-y-auto rounded-md border bg-muted/40 p-3 text-sm leading-relaxed whitespace-pre-wrap">
-        {field.text}
-        {field.text_mr && (
-          <>
-            <span className="my-2 block border-t" />
-            {field.text_mr}
-          </>
-        )}
+        {body}
       </div>
+      {untranslated && (
+        <p className="text-xs text-muted-foreground">
+          Shown in its printed language — consent wording is never auto-translated.
+        </p>
+      )}
     </div>
   );
 }

@@ -91,6 +91,7 @@ class FieldOption(BaseModel):
     value: str
     label: str
     label_mr: str | None = None
+    label_hi: str | None = None
 
 
 class VisibleWhen(BaseModel):
@@ -108,6 +109,7 @@ class GridRow(BaseModel):
     name: str
     label: str
     label_mr: str | None = None
+    label_hi: str | None = None
 
 
 class FormField(BaseModel):
@@ -116,6 +118,7 @@ class FormField(BaseModel):
     name: str
     label: str
     label_mr: str | None = None
+    label_hi: str | None = None
     type: FieldType = "text"
     required: bool = False
     placeholder: str | None = None
@@ -138,6 +141,7 @@ class FormField(BaseModel):
 
     text: str | None = None  # consent_text / static_text body
     text_mr: str | None = None
+    text_hi: str | None = None
 
     accept: list[Literal["image", "video", "document", "audio"]] | None = None
     multiple: bool = True
@@ -169,6 +173,7 @@ class FormSection(BaseModel):
     id: str
     title: str | None = None
     title_mr: str | None = None
+    title_hi: str | None = None
     description: str | None = None
     columns: Literal[1, 2, 3, 4] = 1
     #: Which printed sheet this section belongs to. A definition whose sections
@@ -179,21 +184,49 @@ class FormSection(BaseModel):
     visible_when: VisibleWhen | None = Field(default=None, alias="visibleWhen")
 
 
+class NextForm(BaseModel):
+    """One branch offered after a form is submitted.
+
+    The label is the clinical decision being made ("Patient is going for
+    surgery"), not the name of the form it opens - staff pick by what is
+    happening to the patient, not by paperwork.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str
+    label: str
+    label_mr: str | None = None
+    label_hi: str | None = None
+    description: str | None = None
+
+
 class FormDefinition(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     key: str
     title: str
     title_mr: str | None = None
+    title_hi: str | None = None
     version: int = 1
     category: str = "general"
     description: str | None = None
     unlocks_media: bool = False
-    #: The form that usually follows this one. On submit the UI offers to open it
-    #: for the same patient - it never opens it automatically, because not every
-    #: OPD patient is admitted. Kept in the schema so the clinic's paper workflow
-    #: is described by data, not by hardcoded navigation.
+    #: True for forms that are not part of every patient's paperwork: they are
+    #: hidden from the "pick a form" list and reached only by choosing the
+    #: branch that opens them, so nobody fills a surgical consent by accident.
+    opened_by_choice: bool = False
+    #: Shorthand for a single unconditional follow-on. Normalised into
+    #: `next_forms` by `parse_definition`, so nothing downstream reads it.
     next_form_key: str | None = None
+    #: What can follow this form, offered as a choice on submit.
+    #:
+    #: A choice rather than an automatic jump, because the branch depends on a
+    #: clinical decision the software cannot make: most OPD patients go home,
+    #: some are admitted, some are going for surgery. Nothing opens until
+    #: somebody picks. Kept in the schema so the clinic's paper workflow is
+    #: described by data, not by hardcoded navigation.
+    next_forms: list[NextForm] = Field(default_factory=list)
     sections: list[FormSection] = Field(default_factory=list)
 
     def iter_fields(self):
@@ -228,6 +261,18 @@ class FormDefinition(BaseModel):
 def parse_definition(raw: dict[str, Any]) -> FormDefinition:
     """Validate a schema definition. Raises ValidationError / ValueError on bad input."""
     definition = FormDefinition.model_validate(raw)
+
+    # `next_form_key` is shorthand for one unlabelled branch; fold it in so
+    # every consumer only ever reads `next_forms`.
+    if definition.next_form_key and not definition.next_forms:
+        definition.next_forms = [
+            NextForm(key=definition.next_form_key, label="Continue to the next form")
+        ]
+    if len({branch.key for branch in definition.next_forms}) != len(definition.next_forms):
+        raise ValueError(f"form {definition.key!r} offers the same next form twice")
+    if any(branch.key == definition.key for branch in definition.next_forms):
+        raise ValueError(f"form {definition.key!r} cannot follow itself")
+
     seen: set[str] = set()
     for _, field in definition.iter_fields():
         if field.name in seen:

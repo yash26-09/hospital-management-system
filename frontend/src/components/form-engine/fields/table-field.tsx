@@ -10,17 +10,19 @@ import { Plus, Trash2 } from "lucide-react";
 import { useFieldArray, useFormContext } from "react-hook-form";
 
 import { errorAt } from "@/components/form-engine/field-shell";
+import { useFormLanguage } from "@/components/form-engine/language";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { emptyRow, type FormField } from "@/types/form-schema";
+import { emptyRow, labelOf, type FormField } from "@/types/form-schema";
 
 function Cell({ field, column, index }: { field: FormField; column: FormField; index: number }) {
   const {
     register,
     formState: { errors },
   } = useFormContext();
+  const { lang } = useFormLanguage();
   const path = `${field.name}.${index}.${column.name}`;
   const error = errorAt(errors, path);
 
@@ -30,7 +32,7 @@ function Cell({ field, column, index }: { field: FormField; column: FormField; i
         <option value="">--</option>
         {(column.options ?? []).map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {labelOf(option, lang)}
           </option>
         ))}
       </Select>
@@ -61,6 +63,7 @@ function Cell({ field, column, index }: { field: FormField; column: FormField; i
 
 export function TableField({ field }: { field: FormField }) {
   const { control } = useFormContext();
+  const { lang } = useFormLanguage();
   const { fields: rows, append, remove } = useFieldArray({ control, name: field.name });
   const columns = field.columns ?? [];
   const atMax = field.max_rows ? rows.length >= field.max_rows : false;
@@ -68,7 +71,7 @@ export function TableField({ field }: { field: FormField }) {
   return (
     <div className="col-span-1 space-y-2 sm:col-span-12">
       <Label>
-        {field.label}
+        {labelOf(field, lang)}
         {field.required && <span className="ml-1 text-destructive">*</span>}
       </Label>
 
@@ -85,7 +88,7 @@ export function TableField({ field }: { field: FormField }) {
                     column.width === "quarter" && "w-24",
                   )}
                 >
-                  {column.label}
+                  {labelOf(column, lang)}
                   {column.required && <span className="ml-0.5 text-destructive">*</span>}
                 </th>
               ))}

@@ -871,6 +871,24 @@ IPD_CASE_PAPER: dict[str, Any] = {
         "The four-page indoor admission folder: admission sheet and consents, "
         "case sheet, operation & delivery record, nursing & drug chart."
     ),
+    # An admitted patient either goes to theatre or goes home; both are
+    # offered, neither is assumed.
+    "next_forms": [
+        {
+            "key": "consultation_record",
+            "label": "Patient is going for surgery",
+            "label_mr": "रुग्णावर शस्त्रक्रिया करायची आहे",
+            "label_hi": "रोगी की शल्यक्रिया होनी है",
+            "description": "Opens the surgical consent (संमती पत्र) and consultation folder.",
+        },
+        {
+            "key": "discharge_summary",
+            "label": "Patient is being discharged",
+            "label_mr": "रुग्णाला घरी सोडायचे आहे",
+            "label_hi": "रोगी को छुट्टी देनी है",
+            "description": "Opens the discharge card and its appendices.",
+        },
+    ],
     "sections": [
         *PAGE_1_SECTIONS,
         *PAGE_2_SECTIONS,

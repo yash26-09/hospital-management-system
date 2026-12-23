@@ -12,23 +12,25 @@
 import { useFormContext } from "react-hook-form";
 
 import { errorAt } from "@/components/form-engine/field-shell";
+import { useFormLanguage } from "@/components/form-engine/language";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { WIDTH_CLASS, type FieldWidth, type FormField } from "@/types/form-schema";
+import { labelOf, WIDTH_CLASS, type FieldWidth, type FormField } from "@/types/form-schema";
 
 export function SignatureField({ field, width }: { field: FormField; width: FieldWidth }) {
   const {
     register,
     formState: { errors },
   } = useFormContext();
+  const { lang } = useFormLanguage();
 
   const nameError = errorAt(errors, `${field.name}.name`) ?? errorAt(errors, field.name);
 
   return (
     <div className={cn(WIDTH_CLASS[width], "space-y-1.5")}>
       <Label htmlFor={`${field.name}.name`}>
-        {field.label}
+        {labelOf(field, lang)}
         {field.required && <span className="ml-1 text-destructive">*</span>}
       </Label>
 
