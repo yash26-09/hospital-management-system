@@ -25,6 +25,9 @@ class Patient(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
     age_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     phone: Mapped[str | None] = mapped_column(String(32), index=True, nullable=True)
+    # 12 digits, no spaces.
+    aadhaar_number: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    # Only from case papers filled before the full number was collected.
     aadhaar_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
 

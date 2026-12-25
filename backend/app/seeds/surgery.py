@@ -25,7 +25,7 @@ PREOPERATIVE_CHECKLIST: dict[str, Any] = {
     "key": "preoperative_checklist",
     "title": "Pre-operative Checklist",
     "title_mr": "शस्त्रक्रियापूर्व तपासणी यादी",
-    "version": 1,
+    "version": 2,
     "category": "surgery",
     "description": "Ward-to-theatre checklist, signed by the ward nurse and the OT nurse.",
     "sections": [
@@ -139,7 +139,7 @@ OPERATION_RECORD: dict[str, Any] = {
     "key": "operation_record",
     "title": "Operation Record",
     "title_mr": "शस्त्रक्रिया नोंद",
-    "version": 1,
+    "version": 2,
     "category": "surgery",
     "description": (
         "Diagnosis, operating time, tourniquet, skin preparation, approach and procedure."
@@ -189,7 +189,7 @@ OPERATION_NOTES: dict[str, Any] = {
     "key": "operation_notes",
     "title": "Operation Notes",
     "title_mr": "शस्त्रक्रिया टिपणी",
-    "version": 1,
+    "version": 2,
     "category": "surgery",
     "description": "Procedure notes, specimen sent to pathology, and the theatre team.",
     "sections": [

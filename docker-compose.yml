@@ -42,7 +42,9 @@ services:
       context: ./frontend
       target: dev
     environment:
+      # The browser calls the API on this same origin; Next forwards /api/* to it.
       NEXT_PUBLIC_API_URL: /api/v1
+      API_PROXY_TARGET: http://api:8000
       WATCHPACK_POLLING: "true"
     depends_on:
       - api

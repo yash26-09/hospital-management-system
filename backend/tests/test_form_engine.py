@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.seeds.form_schemas import PHOTO_VIDEO_CONSENT
+from app.seeds.form_schemas import ALL_SEED_SCHEMAS, PHOTO_VIDEO_CONSENT
 from app.seeds.ipd_case_paper import IPD_CASE_PAPER
 from app.seeds.opd_case_paper import OPD_CASE_PAPER
 from app.services.form_engine import (
@@ -241,18 +241,30 @@ def test_ipd_case_paper_is_a_four_page_folder():
     ]
 
 
-def test_opd_hands_off_to_the_admission_folder():
-    assert parse_definition(OPD_CASE_PAPER).next_form_key == IPD_CASE_PAPER["key"]
-    # The admission folder is the end of the chain - it must not loop back.
-    assert parse_definition(IPD_CASE_PAPER).next_form_key is None
+def test_opd_offers_admission_or_surgery():
+    branches = parse_definition(OPD_CASE_PAPER).next_forms
+    assert [b.key for b in branches] == ["ipd_case_paper", "surgery_consent"]
 
 
-def test_admission_consent_wording_is_flagged_not_invented():
-    """Consent text is legal wording; a placeholder must stay obviously a placeholder."""
+def test_admission_offers_surgery_or_discharge():
+    branches = parse_definition(IPD_CASE_PAPER).next_forms
+    assert [b.key for b in branches] == ["surgery_consent", "admission_discharge_record"]
+
+
+def test_every_follow_on_is_a_registered_form():
+    """A branch to an unregistered form is a button that fails with a 404."""
+    known = {raw["key"] for raw in ALL_SEED_SCHEMAS}
+    for raw in ALL_SEED_SCHEMAS:
+        for branch in parse_definition(raw).next_forms:
+            assert branch.key in known, (raw["key"], branch.key)
+
+
+def test_ipd_consents_carry_the_printed_wording():
+    """Consent text is legal wording; no placeholder may reach a patient."""
     fields = parse_definition(IPD_CASE_PAPER).field_map()
-    assert "ACTION REQUIRED" in fields["admission_consent_body"].text
-    # The B.T. consent was legible on the printed form, so it carries real text.
-    assert len(fields["bt_consent_body"].text) > 400
+    for name in ("admission_consent_body", "bt_consent_body"):
+        assert "ACTION REQUIRED" not in fields[name].text
+        assert len(fields[name].text) > 400
 
 
 def test_ipd_rejects_an_option_that_is_not_on_the_form():

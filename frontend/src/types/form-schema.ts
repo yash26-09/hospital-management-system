@@ -24,6 +24,7 @@ export const FIELD_TYPES = [
   "media",
   "consent_text",
   "static_text",
+  "diagram",
   "divider",
 ] as const;
 
@@ -81,6 +82,9 @@ export interface FormField {
   text?: string | null;
   text_mr?: string | null;
   text_hi?: string | null;
+
+  /** diagram only: a file in public/diagrams/. */
+  image?: string | null;
 
   accept?: Array<"image" | "video" | "document" | "audio"> | null;
   multiple?: boolean;
@@ -142,6 +146,7 @@ export const PRESENTATIONAL_TYPES: ReadonlySet<FieldType> = new Set([
   "static_text",
   "divider",
   "consent_text",
+  "diagram",
 ]);
 
 /** A signature answer. `image_key` is reserved for drawn signatures (not in the MVP). */

@@ -55,11 +55,14 @@ FieldType = Literal[
     "media",
     "consent_text",
     "static_text",
+    "diagram",
     "divider",
 ]
 
 #: Types that render but never hold an answer of their own.
-PRESENTATIONAL_TYPES: frozenset[str] = frozenset({"static_text", "divider", "consent_text"})
+PRESENTATIONAL_TYPES: frozenset[str] = frozenset(
+    {"static_text", "divider", "consent_text", "diagram"}
+)
 
 #: Patient columns a form field may write through `maps_to`. Deliberately an
 #: allowlist: a schema is data, and data must not be able to name any column it
@@ -73,6 +76,8 @@ PATIENT_WRITABLE_FIELDS: frozenset[str] = frozenset(
         "date_of_birth",
         "age_years",
         "phone",
+        "aadhaar_number",
+        # Written by OPD case papers up to v2, which stay readable and editable.
         "aadhaar_last4",
         "address",
         "guardian_name",
@@ -83,6 +88,8 @@ PATIENT_WRITABLE_FIELDS: frozenset[str] = frozenset(
 )
 
 FIELD_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+#: A bare file name - a schema must not be able to point the browser elsewhere.
+DIAGRAM_IMAGE_RE = re.compile(r"[a-z0-9][a-z0-9-]*\.(png|jpg|svg|webp)")
 
 
 class FieldOption(BaseModel):
@@ -142,6 +149,9 @@ class FormField(BaseModel):
     text: str | None = None  # consent_text / static_text body
     text_mr: str | None = None
     text_hi: str | None = None
+
+    #: diagram: a file in frontend/public/diagrams/, shown as a reference picture.
+    image: str | None = None
 
     accept: list[Literal["image", "video", "document", "audio"]] | None = None
     multiple: bool = True
@@ -288,6 +298,8 @@ def parse_definition(raw: dict[str, Any]) -> FormDefinition:
             raise ValueError(f"field {field.name!r} of type {field.type} needs options")
         if field.type == "table" and not field.columns:
             raise ValueError(f"table field {field.name!r} needs columns")
+        if field.type == "diagram" and not DIAGRAM_IMAGE_RE.fullmatch(field.image or ""):
+            raise ValueError(f"diagram field {field.name!r} needs an image file name")
         if field.type == "yes_no_grid" and not field.grid_rows:
             raise ValueError(f"yes_no_grid field {field.name!r} needs grid_rows")
         for candidate in [field, *(field.columns or [])]:

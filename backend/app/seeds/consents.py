@@ -54,7 +54,7 @@ BT_CONSENT: dict[str, Any] = {
     "key": "bt_consent",
     "title": "B.T. Consent",
     "title_mr": "रक्त संक्रमण संमती पत्र",
-    "version": 1,
+    "version": 2,
     "category": "consent",
     "description": (
         "Blood transfusion consent, for when a transfusion is needed outside the "
@@ -121,7 +121,7 @@ SURGERY_CONSENT: dict[str, Any] = {
     "key": "surgery_consent",
     "title": "Surgery & Anaesthesia Consent",
     "title_mr": "शस्त्रक्रिया व भूल संमती पत्र",
-    "version": 1,
+    "version": 2,
     "category": "consent",
     "description": (
         "Seva Hospital's printed संमती पत्र for an operation (including MTP) and "
@@ -131,8 +131,8 @@ SURGERY_CONSENT: dict[str, Any] = {
     "sections": [
         {
             "id": "patient_details",
-            "title": "पेशंटची माहिती",
-            "title_mr": "Patient details",
+            "title": "Patient details",
+            "title_mr": "पेशंटची माहिती",
             "columns": 3,
             "fields": [
                 text("reg_no", "रजि नं. / Reg. no.", width="third", max_length=32),
@@ -147,8 +147,8 @@ SURGERY_CONSENT: dict[str, Any] = {
         },
         {
             "id": "guardian_details",
-            "title": "पालकाची माहिती",
-            "title_mr": "Guardian details (if the patient is a minor)",
+            "title": "Guardian details (if the patient is a minor)",
+            "title_mr": "पालकाची माहिती",
             "columns": 4,
             "fields": [
                 text("guardian_name", "नांव / Name", width="half"),
@@ -173,8 +173,8 @@ SURGERY_CONSENT: dict[str, Any] = {
         },
         {
             "id": "consent",
-            "title": "संमती",
-            "title_mr": "Consent",
+            "title": "Consent",
+            "title_mr": "संमती",
             "columns": 2,
             "fields": [
                 text("declarant_name", "मी, (नांव) / I, (name of signatory)", width="half"),
@@ -211,8 +211,8 @@ SURGERY_CONSENT: dict[str, Any] = {
         },
         {
             "id": "signatures",
-            "title": "सह्या",
-            "title_mr": "Signatures",
+            "title": "Signatures",
+            "title_mr": "सह्या",
             "columns": 2,
             "fields": [
                 signature(
@@ -225,10 +225,28 @@ SURGERY_CONSENT: dict[str, Any] = {
                 notes(
                     "witness_1_address", "साक्षीदार १ पत्ता / Witness 1 address", rows=2, width="half"
                 ),
+                {
+                    "name": "witness_1_age",
+                    "label": "साक्षीदार १ वय / Witness 1 age",
+                    "type": "integer",
+                    "unit": "years",
+                    "width": "half",
+                    "min": 0,
+                    "max": 130,
+                },
                 signature("witness_2_signature", "साक्षीदार २ / Witness 2"),
                 notes(
                     "witness_2_address", "साक्षीदार २ पत्ता / Witness 2 address", rows=2, width="half"
                 ),
+                {
+                    "name": "witness_2_age",
+                    "label": "साक्षीदार २ वय / Witness 2 age",
+                    "type": "integer",
+                    "unit": "years",
+                    "width": "half",
+                    "min": 0,
+                    "max": 130,
+                },
             ],
         },
     ],
@@ -269,7 +287,7 @@ OPERATION_PROCEDURE_CONSENT: dict[str, Any] = {
     "key": "operation_procedure_consent",
     "title": "Operation / Procedure Consent",
     "title_mr": "ऑपरेशन / प्रक्रिया संमती पत्र",
-    "version": 1,
+    "version": 2,
     "category": "consent",
     "description": (
         "English consent for an operation, procedure and anaesthesia, signed by the "

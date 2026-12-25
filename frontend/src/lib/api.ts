@@ -183,6 +183,7 @@ export interface PatientSummary {
 
 export interface Patient extends PatientSummary {
   date_of_birth: string | null;
+  aadhaar_number: string | null;
   aadhaar_last4: string | null;
   address: string | null;
   guardian_name: string | null;

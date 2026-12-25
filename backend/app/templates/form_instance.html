@@ -117,6 +117,8 @@
             {% set f = item.field %}
             {% if f.type == 'divider' %}
               <div class="f full"><hr /></div>
+            {% elif f.type == 'diagram' %}
+              {# An on-screen reference; it carries nothing about this patient. #}
             {% elif f.type in ('static_text', 'consent_text') %}
               <div class="f full">
                 {% if item.label %}<div class="label">{{ item.label }}</div>{% endif %}

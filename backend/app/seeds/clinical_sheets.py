@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.seeds._helpers import checklist, notes, signature, text
+from app.seeds._helpers import checklist, diagram, notes, signature, text
 
 BLOOD_GROUPS = [
     {"value": group, "label": group} for group in ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
@@ -54,7 +54,7 @@ FIRST_CONSULTATION_REPORT: dict[str, Any] = {
     "key": "first_consultation_report",
     "title": "First Consultation Report",
     "title_mr": "प्रथम तपासणी अहवाल",
-    "version": 1,
+    "version": 2,
     "category": "clinical",
     "description": (
         "Presenting complaints, past history and general examination at first consultation."
@@ -131,7 +131,7 @@ SYSTEMIC_REVIEW: dict[str, Any] = {
     "key": "systemic_review",
     "title": "Systemic Review",
     "title_mr": "संस्थानिहाय तपासणी",
-    "version": 1,
+    "version": 4,
     "category": "clinical",
     "description": "Complaints, history and a system-by-system review and examination.",
     "sections": [
@@ -290,6 +290,7 @@ SYSTEMIC_REVIEW: dict[str, Any] = {
                         "Sign of abscess",
                     ],
                 ),
+                diagram("respiratory_diagram", "Respiratory system", "respiratory-system.png"),
                 *_system(
                     "respiratory",
                     "Respiratory",
@@ -332,6 +333,41 @@ SYSTEMIC_REVIEW: dict[str, Any] = {
                 text("cardiac_heart_sound", "Heart sound", width="half"),
                 text("cardiac_jvp", "J.V.P.", width="half"),
                 text("cardiac_pericardial_rub", "Pericardial rub", width="half"),
+            ],
+        },
+        # Obstetric history sits straight under C.V.S. at the clinic's request;
+        # on paper it is the last block of the sheet.
+        {
+            "id": "obstetric",
+            "title": "Obstetric history",
+            "columns": 3,
+            "fields": [
+                {"name": "lmp", "label": "L.M.P.", "type": "date", "width": "third"},
+                text("ut_height", "UT ht.", width="third"),
+                text("foetal_heart_sound", "Foetal heart sound", width="third"),
+                {
+                    "name": "edd",
+                    "label": "Expected date of delivery",
+                    "type": "date",
+                    "width": "third",
+                },
+                {
+                    "name": "living_children",
+                    "label": "Living child",
+                    "type": "integer",
+                    "min": 0,
+                    "max": 20,
+                    "width": "third",
+                },
+                text("ectopic_still_birth", "Ectopic / still birth", width="third"),
+                notes("pv_exam", "P.V. exam", rows=2),
+                notes("uterus", "Uterus", rows=3),
+            ],
+        },
+        {
+            "id": "systems_continued",
+            "title": "Systemic review (continued)",
+            "fields": [
                 *_system(
                     "gastrointestinal",
                     "Gastrointestinal",
@@ -377,7 +413,8 @@ SYSTEMIC_REVIEW: dict[str, Any] = {
             "title": "Abdomen",
             "columns": 2,
             "fields": [
-                notes("abdomen_tenderness", "Tenderness (site / quadrant)", rows=3),
+                diagram("abdomen_diagram", "Abdomen", "abdomen.svg", width="half"),
+                notes("abdomen_tenderness", "Tenderness (site / quadrant)", rows=3, width="half"),
                 text("abdomen_ascites", "Ascites", width="half"),
                 text("abdomen_peristalsis", "Peristalsis", width="half"),
                 text("abdomen_spleen", "Spleen", width="half"),
@@ -401,33 +438,6 @@ SYSTEMIC_REVIEW: dict[str, Any] = {
                 notes("gynaec_notes", "Notes", rows=3),
             ],
         },
-        {
-            "id": "obstetric",
-            "title": "Obstetric history",
-            "columns": 3,
-            "fields": [
-                {"name": "lmp", "label": "L.M.P.", "type": "date", "width": "third"},
-                text("ut_height", "UT ht.", width="third"),
-                text("foetal_heart_sound", "Foetal heart sound", width="third"),
-                {
-                    "name": "edd",
-                    "label": "Expected date of delivery",
-                    "type": "date",
-                    "width": "third",
-                },
-                {
-                    "name": "living_children",
-                    "label": "Living child",
-                    "type": "integer",
-                    "min": 0,
-                    "max": 20,
-                    "width": "third",
-                },
-                text("ectopic_still_birth", "Ectopic / still birth", width="third"),
-                notes("pv_exam", "P.V. exam", rows=2),
-                notes("uterus", "Uterus", rows=3),
-            ],
-        },
     ],
 }
 
@@ -449,7 +459,7 @@ INVESTIGATION_SHEET: dict[str, Any] = {
     "key": "investigation_sheet",
     "title": "Investigation Sheet",
     "title_mr": "तपासण्या",
-    "version": 1,
+    "version": 2,
     "category": "clinical",
     "description": (
         "Haematology, biochemistry and serology results, sample reports and imaging summary."
@@ -550,7 +560,7 @@ INVESTIGATION_SHEET: dict[str, Any] = {
 CONSULTANT_NOTES: dict[str, Any] = {
     "key": "consultant_notes",
     "title": "Consultant's Notes",
-    "version": 1,
+    "version": 2,
     "category": "clinical",
     "description": "A dated page of consultant's notes. Start a new one for each visit.",
     "sections": [
@@ -582,7 +592,7 @@ MEDICATION_SHEET: dict[str, Any] = {
     "key": "medication_sheet",
     "title": "Medication Sheet",
     "title_mr": "औषधोपचार पत्रक",
-    "version": 1,
+    "version": 2,
     "category": "ipd",
     "description": (
         "Medicines with frequency and timings, signed off by consultant, RMO and nurses."
@@ -655,7 +665,7 @@ DAILY_ROUND_SHEET: dict[str, Any] = {
     "key": "daily_round_sheet",
     "title": "Daily Round Sheet",
     "title_mr": "दैनंदिन राउंड",
-    "version": 1,
+    "version": 2,
     "category": "ipd",
     "description": "Morning and evening rounds for an admitted patient, one row per round.",
     "sections": [
@@ -711,7 +721,7 @@ ADVICE_TREATMENT_SHEET: dict[str, Any] = {
     "key": "advice_treatment_sheet",
     "title": "Advice & Treatment Sheet",
     "title_mr": "सल्ला व उपचार",
-    "version": 1,
+    "version": 2,
     "category": "ipd",
     "description": "A dated page of advice (ADV) and treatment orders (Rx).",
     "sections": [

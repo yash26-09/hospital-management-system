@@ -11,13 +11,12 @@ Digitises the admission folder the doctor uses for inpatients:
   Page 3 - operation record and labour & delivery record.
   Page 4 - nursing & drug chart.
 
-Opened from the OPD case paper via its `next_form_key`.
+Opened from the OPD case paper via its `next_forms`.
 
 NOTE ON CONSENT WORDING: the B.T. Consent text is shared with the standalone
-B.T. consent (consents.py), transcribed from the printed form. The `संमती पत्र`
-body on page 1 was not legible in the supplied photograph and carries a
-placeholder - the exact printed wording must be pasted in before this form is
-used with a real patient. Consent text is never invented.
+B.T. consent (consents.py). The `संमती पत्र` on page 1 is transcribed from an
+enlargement of page 3 of "Seva hospital Forms.pdf" and kept as printed, except
+one obvious misprint: धारणार->धरणार. Consent text is never invented.
 """
 
 from __future__ import annotations
@@ -52,12 +51,20 @@ def _checklist(name: str, label: str, options: list[str], **extra: Any) -> dict[
 # Page 1 - admission sheet
 # ---------------------------------------------------------------------------
 
-ADMISSION_CONSENT_PLACEHOLDER = (
-    "[ संमती पत्राचा छापील मजकूर येथे जसाच्या तसा भरावा. ]\n\n"
-    "[ ACTION REQUIRED: the printed Marathi consent wording was not legible in the "
-    "photograph supplied. Paste the exact text from the printed admission sheet "
-    "before using this form with a patient - consent wording must never be "
-    "paraphrased or invented. ]"
+#: The printed संमती पत्र of the admission sheet - a delivery (प्रसुती) consent.
+ADMISSION_CONSENT_TEXT = (
+    "या हॉस्पिटलच्या डॉक्टरांनी आम्हाला स्पष्ट कल्पना दिली आहे की कुठलीही प्रसुती "
+    "संपूर्णपणे सुरक्षित नसते,\n\n"
+    "सर्व साधारण निरोगी असणाऱ्या गरोदर महिला स्त्रीला नॉर्मल प्रसुतिच्या वेळी किंवा "
+    "सिझरच्या वेळी काही नैसर्गिक आपत्ती येऊ शकतात. जसे - प्रसुती पुर्व अती रक्तस्त्राव "
+    "होणे, प्रसुतीनंतर अती रक्तस्त्राव होणे, प्रसुती मार्ग फाटणे रक्तदाब वाढणे किंवा कमी "
+    "होणे, झटके येणे, नाळ बाहेर येणे, बाळाने पोटातच संडास करणे, बाळाचे डोके अडकणे, "
+    "किंवा खांदा अडकणे, बाळाचे हृदयाचे ठोके कमी होणे, बाळ गुदमरणे, प्रसुतीनंतर लगेचच "
+    "बाळ न रडणे, वरील लक्षणे प्रसुतीच्या वेळी नैसर्गिकरित्या आपोआपच होऊ शकतात. अशा "
+    "वेळी गरोदर महिला व तिच्या बाळाच्या जीवाना धोका निर्माण होऊ शकतो.\n\n"
+    "तरी आम्ही आमच्या पेशंटला स्वत:च्या जबाबदारीवर या हॉस्पिटलमध्ये प्रसुतीसाठी दाखल "
+    "करीत आहोत. डॉक्टर व हॉस्पिटलला आम्ही जबाबदार धरणार नाही. वरील लक्षणांवर योग्यवेळी "
+    "योग्य तो उपचार करण्यास आमची संमती आहे."
 )
 
 PAGE_1_SECTIONS: list[dict[str, Any]] = [
@@ -251,15 +258,15 @@ PAGE_1_SECTIONS: list[dict[str, Any]] = [
     {
         "id": "admission_consent",
         "page": 1,
-        "title": "संमती पत्र",
-        "title_mr": "Consent",
+        "title": "Consent",
+        "title_mr": "संमती पत्र",
         "columns": 2,
         "fields": [
             {
                 "name": "admission_consent_body",
                 "label": "Declaration",
                 "type": "consent_text",
-                "text": ADMISSION_CONSENT_PLACEHOLDER,
+                "text": ADMISSION_CONSENT_TEXT,
             },
             {
                 "name": "admission_consent_patient_sign",
@@ -867,7 +874,8 @@ IPD_CASE_PAPER: dict[str, Any] = {
     "key": "ipd_case_paper",
     "title": "IPD Admission Case Paper",
     "title_mr": "आंतररुग्ण केस पेपर",
-    "version": 1,
+    # v2: real admission consent wording; follow-ons point at registered forms.
+    "version": 2,
     "category": "ipd",
     "description": (
         "The four-page indoor admission folder: admission sheet and consents, "
@@ -877,18 +885,18 @@ IPD_CASE_PAPER: dict[str, Any] = {
     # offered, neither is assumed.
     "next_forms": [
         {
-            "key": "consultation_record",
+            "key": "surgery_consent",
             "label": "Patient is going for surgery",
             "label_mr": "रुग्णावर शस्त्रक्रिया करायची आहे",
             "label_hi": "रोगी की शल्यक्रिया होनी है",
-            "description": "Opens the surgical consent (संमती पत्र) and consultation folder.",
+            "description": "Opens the surgery & anaesthesia consent (संमती पत्र).",
         },
         {
-            "key": "discharge_summary",
+            "key": "admission_discharge_record",
             "label": "Patient is being discharged",
             "label_mr": "रुग्णाला घरी सोडायचे आहे",
             "label_hi": "रोगी को छुट्टी देनी है",
-            "description": "Opens the discharge card and its appendices.",
+            "description": "Opens the admission & discharge record and its annexures.",
         },
     ],
     "sections": [

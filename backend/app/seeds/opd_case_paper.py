@@ -82,23 +82,21 @@ def _examination_fields(prefix: str = "", *, include_pv: bool = True) -> list[di
             "min": 90,
             "max": 110,
         },
+        # One box, as on the pad: a reading is always the pair, e.g. 120/80.
         {
-            "name": f"{prefix}bp_systolic",
-            "label": "B.P. systolic",
-            "type": "integer",
+            "name": f"{prefix}bp",
+            "label": "B.P.",
+            "type": "text",
             "unit": "mm of Hg",
             "width": "quarter",
-            "min": 50,
-            "max": 260,
+            "max_length": 16,
+            "placeholder": "120/80",
         },
         {
-            "name": f"{prefix}bp_diastolic",
-            "label": "B.P. diastolic",
-            "type": "integer",
-            "unit": "mm of Hg",
+            "name": f"{prefix}respiratory_system",
+            "label": "R.S.",
+            "type": "text",
             "width": "quarter",
-            "min": 30,
-            "max": 180,
         },
         {
             "name": f"{prefix}spo2",
@@ -163,7 +161,6 @@ def _examination_fields(prefix: str = "", *, include_pv: bool = True) -> list[di
             "max": 20,
         },
         {"name": f"{prefix}general_exam", "label": "G.E.", "type": "text", "width": "half"},
-        {"name": f"{prefix}respiratory_system", "label": "R.S.", "type": "text", "width": "half"},
         {"name": f"{prefix}cvs", "label": "C.V.S.", "type": "text", "width": "half"},
         {"name": f"{prefix}per_abdomen", "label": "P/A", "type": "text", "width": "half"},
         {"name": f"{prefix}ps_exam", "label": "P/S Exam.", "type": "text", "width": "half"},
@@ -206,7 +203,8 @@ OPD_CASE_PAPER: dict[str, Any] = {
     "key": "opd_case_paper",
     "title": "OPD Case Paper",
     "title_mr": "बाह्यरुग्ण केस पेपर",
-    "version": 1,
+    # v3: full Aadhaar number; B.P. in one box with R.S. beside it.
+    "version": 3,
     "category": "opd",
     "description": (
         "The clinic's two-sheet OPD pad: registration and first visit on page 1, "
@@ -223,11 +221,11 @@ OPD_CASE_PAPER: dict[str, Any] = {
             "description": "Opens the indoor admission folder.",
         },
         {
-            "key": "consultation_record",
+            "key": "surgery_consent",
             "label": "Patient is going for surgery",
             "label_mr": "रुग्णावर शस्त्रक्रिया करायची आहे",
             "label_hi": "रोगी की शल्यक्रिया होनी है",
-            "description": "Opens the surgical consent (संमती पत्र) and consultation folder.",
+            "description": "Opens the surgery & anaesthesia consent (संमती पत्र).",
         },
     ],
     "sections": [
@@ -316,18 +314,17 @@ OPD_CASE_PAPER: dict[str, Any] = {
                     "maps_to": "address",
                 },
                 {
-                    "name": "aadhaar_last4",
-                    "label": "Aadhaar - last 4 digits",
-                    "label_mr": "आधार नंबर (शेवटचे ४ अंक)",
+                    "name": "aadhaar_number",
+                    "label": "Aadhaar no.",
+                    "label_mr": "आधार नंबर",
+                    "label_hi": "आधार नंबर",
                     "type": "text",
                     "width": "half",
-                    "max_length": 4,
-                    "maps_to": "aadhaar_last4",
-                    "help": (
-                        "Only the last 4 digits are stored. Keeping full Aadhaar numbers "
-                        "creates obligations under the Aadhaar Act that this system is not "
-                        "built to meet."
-                    ),
+                    # 12 digits, or 14 characters when typed as 1234 5678 9012.
+                    "max_length": 14,
+                    "placeholder": "1234 5678 9012",
+                    "maps_to": "aadhaar_number",
+                    "help": "All 12 digits.",
                 },
             ],
         },

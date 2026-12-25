@@ -10,6 +10,7 @@ import * as React from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 import { ChecklistField } from "@/components/form-engine/fields/checklist-field";
+import { DiagramField } from "@/components/form-engine/fields/diagram-field";
 import { MediaField } from "@/components/form-engine/fields/media-field";
 import { MedicinePicker } from "@/components/form-engine/fields/medicine-picker";
 import { SignatureField } from "@/components/form-engine/fields/signature-field";
@@ -176,6 +177,9 @@ function FieldBody({ field, section }: { field: FormField; section: FormSection 
     case "static_text":
     case "consent_text":
       return <ConsentText field={field} width="full" />;
+
+    case "diagram":
+      return <DiagramField field={field} width={width} />;
 
     case "checkbox":
       return <CheckboxField field={field} width={width} />;

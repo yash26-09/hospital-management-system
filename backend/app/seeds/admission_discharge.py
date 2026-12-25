@@ -101,7 +101,7 @@ ADMISSION_DISCHARGE_RECORD: dict[str, Any] = {
     "key": "admission_discharge_record",
     "title": "Admission & Discharge Record",
     "title_mr": "दाखल व डिस्चार्ज नोंद",
-    "version": 1,
+    "version": 2,
     "category": "ipd",
     "description": (
         "Admission and discharge sheet with annexures अ (discharge permission), "
@@ -162,8 +162,8 @@ ADMISSION_DISCHARGE_RECORD: dict[str, Any] = {
         {
             "id": "annex_a",
             "page": 1,
-            "title": "परिशिष्ट अ",
-            "title_mr": "Annexure A - discharge permission",
+            "title": "Annexure A - discharge permission",
+            "title_mr": "परिशिष्ट अ",
             "columns": 2,
             "fields": [
                 {"name": "annex_a_body", "label": "", "type": "static_text", "text": ANNEX_A_TEXT},
@@ -188,8 +188,8 @@ ADMISSION_DISCHARGE_RECORD: dict[str, Any] = {
         {
             "id": "annex_b",
             "page": 1,
-            "title": "परिशिष्ट ब - खर्च व बिले चुकती करण्याची संमती",
-            "title_mr": "Annexure B - consent to pay costs and bills",
+            "title": "Annexure B - consent to pay costs and bills",
+            "title_mr": "परिशिष्ट ब - खर्च व बिले चुकती करण्याची संमती",
             "columns": 2,
             "fields": [
                 consent_text("annex_b_body", "संमती", ANNEX_B_TEXT),
@@ -204,8 +204,8 @@ ADMISSION_DISCHARGE_RECORD: dict[str, Any] = {
         {
             "id": "annex_c",
             "page": 2,
-            "title": "परिशिष्ट क - अनुमती पत्र",
-            "title_mr": "Annexure C - consent letter",
+            "title": "Annexure C - consent letter",
+            "title_mr": "परिशिष्ट क - अनुमती पत्र",
             "columns": 2,
             "fields": [
                 consent_text("annex_c_body", "अनुमती पत्र", ANNEX_C_TEXT),
@@ -231,8 +231,8 @@ ADMISSION_DISCHARGE_RECORD: dict[str, Any] = {
         {
             "id": "annex_d",
             "page": 2,
-            "title": "परिशिष्ट ड - रुग्णाचे प्रकृतीच्या गांभीर्याबद्दलचे निवेदन",
-            "title_mr": "Annexure D - statement on the seriousness of the condition",
+            "title": "Annexure D - statement on the seriousness of the condition",
+            "title_mr": "परिशिष्ट ड - रुग्णाचे प्रकृतीच्या गांभीर्याबद्दलचे निवेदन",
             "description": "Fill only when the patient's condition is serious.",
             "columns": 2,
             "fields": [

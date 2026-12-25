@@ -4,7 +4,6 @@ import {
   FileText,
   FilePlus2,
   Images,
-  LayoutDashboard,
   Pill,
   Settings,
   Stethoscope,
@@ -24,7 +23,6 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   // Every form belongs to a patient, so a filled form highlights Patients.
   // (The Casepaper Ledger is hidden for now; its page lives in app/(app)/_casepapers.)
   { label: "Patients", href: "/patients", icon: Users, matches: ["/patients/", "/forms/"] },

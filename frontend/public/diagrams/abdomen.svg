@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="480" viewBox="0 0 440 480" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+  <title>Abdomen - four quadrants</title>
+  <rect width="440" height="480" fill="#fff"/>
+  <text x="220" y="28" font-size="18" font-weight="700" fill="#222">ABDOMEN - QUADRANTS</text>
+  <text x="45" y="62" font-size="12" fill="#555">Patient's</text><text x="45" y="77" font-size="12" font-weight="700" fill="#555">RIGHT</text>
+  <text x="395" y="62" font-size="12" fill="#555">Patient's</text><text x="395" y="77" font-size="12" font-weight="700" fill="#555">LEFT</text>
+  <path d="M100 50 C88 120 104 180 102 240 C100 300 78 330 80 392 L190 456 Q220 468 250 456 L360 392 C362 330 340 300 338 240 C336 180 352 120 340 50 Z" fill="#fbe3d3" stroke="#8a5a44" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M106 132 C140 124 190 104 220 66 C250 104 300 124 334 132" fill="none" stroke="#8a5a44" stroke-width="2" stroke-dasharray="6 4"/>
+  <path d="M84 352 C120 366 160 410 190 456 M356 352 C320 366 280 410 250 456" fill="none" stroke="#8a5a44" stroke-width="2" stroke-dasharray="6 4"/>
+  <path d="M220 66 V460 M101 252 H339" stroke="#b0143c" stroke-width="2.5"/>
+  <circle cx="220" cy="252" r="7" fill="#fff" stroke="#8a5a44" stroke-width="2.5"/>
+  <g fill="#b0143c" font-size="17" font-weight="700">
+    <text x="160" y="164">RUQ</text><text x="280" y="164">LUQ</text><text x="160" y="290">RLQ</text><text x="280" y="290">LLQ</text>
+  </g>
+  <g fill="#333" font-size="12.5">
+    <text x="160" y="184">Liver</text><text x="160" y="201">Gallbladder</text><text x="160" y="218">Right kidney</text>
+    <text x="280" y="184">Stomach</text><text x="280" y="201">Spleen</text><text x="280" y="218">Left kidney</text>
+    <text x="160" y="310">Appendix</text><text x="160" y="327">Caecum</text><text x="160" y="344">Right ovary</text>
+    <text x="280" y="310">Sigmoid colon</text><text x="280" y="327">Descending colon</text><text x="280" y="344">Left ovary</text>
+  </g>
+</svg>

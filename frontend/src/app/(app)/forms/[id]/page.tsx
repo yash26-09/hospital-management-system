@@ -11,6 +11,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
 
 import { FormRenderer } from "@/components/form-engine/form-renderer";
+import { useFormLanguage } from "@/components/form-engine/language";
 import { NextFormPrompt } from "@/components/form-engine/next-form-prompt";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export default function FormInstancePage() {
   const [savedAt, setSavedAt] = React.useState<Date | null>(null);
   /** Set once submitted, when the schema names a follow-on sheet. */
   const [done, setDone] = React.useState(false);
+  const { lang } = useFormLanguage();
 
   React.useEffect(() => {
     if (!id) return;
@@ -54,7 +56,7 @@ export default function FormInstancePage() {
         if (status === "submitted") {
           // A schema that names a follow-on sheet offers it instead of
           // navigating away - the OPD -> admission hand-off.
-          if (updated.schema_definition.next_form_key) {
+          if ((updated.schema_definition.next_forms ?? []).length > 0) {
             setDone(true);
             return;
           }
@@ -79,7 +81,7 @@ export default function FormInstancePage() {
 
   /** The PDF route needs the bearer token, so fetch it and open the blob. */
   const openPdf = async () => {
-    const response = await fetch(api.formInstancePdfUrl(id), {
+    const response = await fetch(api.formInstancePdfUrl(id, lang), {
       headers: { Authorization: `Bearer ${tokens.access() ?? ""}` },
     });
     if (!response.ok) {
@@ -96,13 +98,13 @@ export default function FormInstancePage() {
 
   // Only drafts are editable - the API refuses changes to anything else.
   const readOnly = instance.status !== "draft";
-  const nextFormKey = instance.schema_definition.next_form_key;
+  const nextForms = instance.schema_definition.next_forms ?? [];
 
-  if (done && nextFormKey) {
+  if (done && nextForms.length > 0) {
     return (
       <div className="mx-auto max-w-2xl">
         <NextFormPrompt
-          nextFormKey={nextFormKey}
+          options={nextForms}
           patientId={instance.patient_id}
           completedTitle={instance.schema_title}
           onDismiss={() => router.push(`/patients/${instance.patient_id}`)}

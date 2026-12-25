@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 
+import { UnfinishedForms } from "@/components/patients/unfinished-forms";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -80,6 +81,9 @@ function PatientList() {
           {error}
         </p>
       )}
+
+      {/* Out of the way while someone is looking for a patient. */}
+      {!query && <UnfinishedForms />}
 
       <Card>
         <CardContent className="p-0">

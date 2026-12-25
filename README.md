@@ -62,8 +62,8 @@ user and the starting form schemas (`opd_case_paper`, `ipd_case_paper`,
 
 Host ports are 3010 / 8010 / 5434 rather than the usual 3000 / 8000 / 5432,
 because other projects on this machine already hold those. Change them in
-`docker-compose.yml` (and `NEXT_PUBLIC_API_URL` + `CORS_ORIGINS` to match) if you
-want the conventional ones.
+`docker-compose.yml` if you want the conventional ones. The browser only talks to
+the web port: in dev, Next forwards `/api/*` to the API container.
 
 | | |
 |---|---|
@@ -151,17 +151,16 @@ Notes:
 
 ## The UI
 
-The home route is the **Dashboard** (`/dashboard`): today's counts and the most
-recent casepapers. The top-bar search opens the patient list. A "casepaper" is a
+The home page is **Patients** (`/patients`): unfinished forms across all patients,
+then the patient list, which the top-bar search also opens. A "casepaper" is a
 `form_instance` seen from the front desk: one filled sheet, one patient, one date.
 
 **The Casepaper Ledger is hidden for now.** Its page and detail panel are kept,
 unrouted, in `frontend/src/app/(app)/_casepapers/` (a leading `_` makes an App
 Router folder private) and `components/casepapers/`. The `GET /casepapers` API
-stays live - the Dashboard uses it. To bring the ledger back: rename the folder
+stays live - the unfinished-forms list uses it. To bring the ledger back: rename the folder
 to `casepapers`, and restore its sidebar entry in `components/shell/nav-items.ts`
-(plus, optionally, the home redirect, the top-bar search target and the
-Dashboard tile links). How it works:
+(plus, optionally, the home redirect and the top-bar search target). How it works:
 
 - Every ledger row is built by **one joined query** (`GET /casepapers`) over
   form_instance + patient + author + schema. A ledger that fans out into a
@@ -200,7 +199,7 @@ three; adding a new *form* means touching none:
 
 Supported field types: `text`, `textarea`, `number`, `integer`, `date`, `time`,
 `datetime`, `select`, `radio`, `checkbox`, `checklist`, `yes_no_grid`, `table`,
-`signature`, `media`, `consent_text`, `static_text`, `divider`.
+`signature`, `media`, `consent_text`, `static_text`, `diagram`, `divider`.
 
 The ones that exist because the paper forms demanded them:
 
@@ -337,8 +336,8 @@ Three things that are cheap now and impossible to backfill later:
 
 1. **Consent wording to confirm.** Consent text is transcribed from photographs
    of the printed forms. Two spots need checking against a clean printed copy:
-   the IPD folder's admission `संमती पत्र` (illegible in the photo - still a
-   marked placeholder), and the words "पण ते टाळण्यासाठी" in clause 5 of the
+   the IPD folder's admission `संमती पत्र` (transcribed from an enlargement),
+   and the words "पण ते टाळण्यासाठी" in clause 5 of the
    surgery consent (partly covered by handwriting). Each seed module's docstring
    lists the few obvious misprints that were corrected.
 2. **Drawn signatures.** The MVP captures a typed name + relation + date. The

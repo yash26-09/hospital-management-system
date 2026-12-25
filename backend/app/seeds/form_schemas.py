@@ -28,12 +28,13 @@ from app.seeds.consents import BT_CONSENT, OPERATION_PROCEDURE_CONSENT, SURGERY_
 from app.seeds.ipd_case_paper import IPD_CASE_PAPER
 from app.seeds.opd_case_paper import OPD_CASE_PAPER
 from app.seeds.surgery import OPERATION_NOTES, OPERATION_RECORD, PREOPERATIVE_CHECKLIST
+from app.seeds.translations import localize
 
 PHOTO_VIDEO_CONSENT: dict[str, Any] = {
     "key": "photo_video_consent",
     "title": "Photography & Audio-Visual Recording Consent",
     "title_mr": "छायाचित्रण व ध्वनिचित्रमुद्रण संमती",
-    "version": 1,
+    "version": 2,
     "category": "consent",
     "unlocks_media": True,
     "description": (
@@ -155,11 +156,17 @@ CLINIC_FORMS: list[dict[str, Any]] = [
     OPERATION_NOTES,
 ]
 
+#: Every seeded form, with Marathi and Hindi labels filled in from the shared
+#: glossary. Changing a label or a translation only reaches databases that already
+#: hold the form if its `version` is bumped too.
 ALL_SEED_SCHEMAS: list[dict[str, Any]] = [
-    OPD_CASE_PAPER,
-    IPD_CASE_PAPER,
-    PHOTO_VIDEO_CONSENT,
-    *CLINIC_FORMS,
+    localize(raw)
+    for raw in (
+        OPD_CASE_PAPER,
+        IPD_CASE_PAPER,
+        PHOTO_VIDEO_CONSENT,
+        *CLINIC_FORMS,
+    )
 ]
 
 #: The form the "New patient" button opens. Registration and the first case

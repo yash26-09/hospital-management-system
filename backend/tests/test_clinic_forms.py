@@ -71,7 +71,7 @@ def test_a_filled_copy_of_every_form_submits_cleanly(raw):
     data = {
         name: _sample(field)
         for name, field in definition.field_map().items()
-        if field.type not in {"consent_text", "static_text", "divider", "media"}
+        if field.type not in {"consent_text", "static_text", "diagram", "divider", "media"}
     }
     cleaned, issues = validate_form_data(definition, data, partial=False)
     assert issues == [], issues

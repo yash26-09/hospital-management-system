@@ -63,3 +63,8 @@ def signature(name: str, label: str, **extra: Any) -> dict[str, Any]:
 def consent_text(name: str, label: str, body: str) -> dict[str, Any]:
     """Legal wording, shown read-only and printed verbatim on the PDF."""
     return {"name": name, "label": label, "type": "consent_text", "text": body}
+
+
+def diagram(name: str, label: str, image: str, **extra: Any) -> dict[str, Any]:
+    """A reference picture. `image` is a file in frontend/public/diagrams/."""
+    return {"name": name, "label": label, "type": "diagram", "image": image, **extra}

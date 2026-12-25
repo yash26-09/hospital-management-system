@@ -34,6 +34,8 @@ async def login(payload: LoginRequest, db: DbSession, request: Request) -> Login
             request=request,
             detail={"email": payload.email.lower()},
         )
+        # The 401 below makes get_db roll back, which would erase the entry.
+        await db.commit()
         # Same message either way - do not leak which emails exist.
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
 

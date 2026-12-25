@@ -2,11 +2,23 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic_core import PydanticCustomError
 
 from app.models.enums import Sex
+
+
+def _clean_aadhaar(value: str) -> str:
+    """Accept it as printed on the card (1234 5678 9012); store the digits."""
+    digits = value.replace(" ", "").replace("-", "")
+    if len(digits) != 12 or not (digits.isascii() and digits.isdigit()):
+        raise PydanticCustomError("aadhaar", "Aadhaar number must be 12 digits")
+    return digits
+
+
+AadhaarNumber = Annotated[str, AfterValidator(_clean_aadhaar)]
 
 
 class PatientBase(BaseModel):
@@ -15,6 +27,7 @@ class PatientBase(BaseModel):
     date_of_birth: date | None = None
     age_years: int | None = Field(default=None, ge=0, le=130)
     phone: str | None = Field(default=None, max_length=32)
+    aadhaar_number: AadhaarNumber | None = None
     aadhaar_last4: str | None = Field(default=None, min_length=4, max_length=4)
     address: str | None = None
     guardian_name: str | None = Field(default=None, max_length=255)
@@ -35,6 +48,7 @@ class PatientUpdate(BaseModel):
     date_of_birth: date | None = None
     age_years: int | None = Field(default=None, ge=0, le=130)
     phone: str | None = Field(default=None, max_length=32)
+    aadhaar_number: AadhaarNumber | None = None
     aadhaar_last4: str | None = Field(default=None, min_length=4, max_length=4)
     address: str | None = None
     guardian_name: str | None = Field(default=None, max_length=255)
